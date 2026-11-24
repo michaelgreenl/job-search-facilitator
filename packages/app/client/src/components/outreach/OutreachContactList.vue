@@ -146,7 +146,7 @@ function selectContactFilter(value: string) {
             No contacts match this filter.
         </p>
         <p v-else-if="contacts.length === 0 && tasks.length === 0" class="contact-history-empty">
-            No saved contacts yet.
+            No saved contacts yet. Find one with Agent, or add one by manual entry.
         </p>
     </section>
 </template>

@@ -2,6 +2,7 @@
 import { computed, watch } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BasePanel from '@/components/base/BasePanel.vue'
+import ManualEntryIcon from '@/components/svgs/ManualEntryIcon.vue'
 import { useAgentStore } from '@/stores/agent'
 import AgentStream from './AgentStream.vue'
 
@@ -22,6 +23,8 @@ interface Props {
     cancelTestId: string
     retryAvailable?: boolean
     retryTestId?: string
+    /** Shows the control that opens the form where the user enters the result by hand. */
+    manualEntry?: boolean
 }
 
 defineOptions({ inheritAttrs: false })
@@ -56,6 +59,15 @@ function togglePause() {
     }
 }
 
+// The Agent does not work on a result that the user is entering.
+function openManualEntry() {
+    if (props.running && !paused.value) {
+        togglePause()
+    }
+
+    emit('manualEntry')
+}
+
 watch(
     () => props.active,
     (active, wasActive) => {
@@ -66,6 +78,7 @@ watch(
 const emit = defineEmits<{
     back: []
     cancel: []
+    manualEntry: []
     retry: []
 }>()
 </script>
@@ -83,6 +96,19 @@ const emit = defineEmits<{
         :back-test-id="props.backTestId"
         @back="emit('back')"
     >
+        <template v-if="props.manualEntry" #controls>
+            <BaseButton
+                class="manual-entry-control"
+                preset="icon"
+                tooltip="Manual entry"
+                data-testid="agent-task-manual-entry"
+                aria-label="Manual entry"
+                @click="openManualEntry"
+            >
+                <ManualEntryIcon class="manual-entry-icon" />
+            </BaseButton>
+        </template>
+
         <div v-if="props.active" class="agent-task-content">
             <AgentStream
                 :task-id="props.taskId"
@@ -138,6 +164,20 @@ const emit = defineEmits<{
     flex-direction: column;
     gap: $space-4;
     min-height: 0;
+}
+
+.manual-entry-control {
+    margin-left: auto;
+}
+
+.manual-entry-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
 }
 
 .task-actions {

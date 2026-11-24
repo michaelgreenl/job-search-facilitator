@@ -4,6 +4,7 @@ import {
     type ApplicationArtifact,
     type ApplicationArtifactKind,
     type JobPost,
+    type JobPostDetails,
     type JobRecommendationContext,
     type UserLabel,
 } from '@job-search-facilitator/core'
@@ -336,6 +337,18 @@ async function cancelOutreach() {
     await outreachStore.cancelActiveTask().catch(() => false)
 }
 
+function saveEditedDetails({ post, jobPostSnapshot }: JobPostDetails) {
+    const descriptions = new Map(descriptionByPostId.value)
+
+    if (jobPostSnapshot === null) {
+        descriptions.delete(post.id)
+    } else {
+        descriptions.set(post.id, jobPostSnapshot.description)
+    }
+
+    descriptionByPostId.value = descriptions
+}
+
 async function retryOutreach() {
     if (outreachPost.value !== null) {
         const retry =
@@ -662,6 +675,7 @@ onMounted(() => {
                 :label-error="labelError"
                 :mode="applyViewerMode"
                 @back="showPosts"
+                @details-saved="saveEditedDetails"
                 @update-label="updateUserLabel"
                 @open-outreach="openOutreach"
                 @mark-applied="markApplied"

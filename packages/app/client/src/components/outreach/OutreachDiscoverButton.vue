@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import BaseButton from '@/components/base/BaseButton.vue'
 
-defineProps<{
+const props = defineProps<{
     disabled: boolean
+    /** The Agent cannot look for a contact, because the job post has no company. */
+    unavailable?: boolean
     testId?: string
 }>()
 
@@ -16,11 +18,12 @@ const emit = defineEmits<{
         class="discover-contact-button"
         icon-size="md"
         preset="primary"
-        tooltip="Find new"
+        :tooltip="props.unavailable ? 'Add a company to the job post first' : 'Find with Agent'"
         :data-testid="testId"
-        aria-label="Discover another contact"
+        aria-label="Find a contact with Agent"
         :disabled="disabled"
-        @click="emit('click')"
+        :aria-disabled="props.unavailable || undefined"
+        @click="!props.unavailable && emit('click')"
     >
         <span class="discover-contact-icon" aria-hidden="true">+</span>
     </BaseButton>

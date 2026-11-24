@@ -17,7 +17,7 @@ import {
     type AgentTaskState,
 } from '../stores/agent'
 import { FakeEventSource } from '@/test/support/fake-event-source'
-import { jsonResponse, requestUrl } from '@/test/support/http'
+import { jsonResponse, requestParts, requestUrl } from '@/test/support/http'
 import { MemoryStorage } from '@/test/support/memory-storage'
 
 const post: JobPost = {
@@ -481,6 +481,48 @@ describe('outreach store', () => {
         await vi.waitFor(() => expect(store.contact).toEqual(savedContact))
         expect(agentStore.getSession(taskId)).toBeNull()
         expect(vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false)
+    })
+
+    it('saves a contact that the user entered and ends the discovery task that it replaces', async () => {
+        const task = { ...runningTask, id: 'f67f9fe5-e502-4d28-8c72-c044f1babbb3' }
+        const enteredContact: OutreachContact = {
+            ...savedContact,
+            id: 'e0d9b035-4fe4-476a-8371-c664ee8e2251',
+            personTitle: null,
+            profileUrl: null,
+            relevanceRationale: null,
+            draftMessage: null,
+        }
+        vi.mocked(fetch).mockImplementation(async (input, init) => {
+            const { method, url } = requestParts(input, init)
+
+            if (method === 'POST' && url.endsWith(`/job-posts/${post.id}/outreach-contacts`)) {
+                return jsonResponse(enteredContact, 201)
+            }
+
+            if (method === 'POST' && url.endsWith(`/tasks/${task.id}/cancel`)) {
+                return jsonResponse({ ...task, status: 'cancelled' }, 202)
+            }
+
+            throw new Error('Unexpected request: ' + url)
+        })
+        const store = useOutreachStore()
+        store.openForPost(post.id)
+        seedTask(task, { kind: 'outreach-contact', postId: post.id })
+        store.openTask(task.id)
+
+        store.openContactForm(null, task.id)
+        await store.saveContactForm({
+            personName: enteredContact.personName,
+            personTitle: null,
+            profileUrl: null,
+            email: null,
+            relevanceRationale: null,
+        })
+
+        expect(store.contact).toEqual(enteredContact)
+        expect(store.contactForm).toBeNull()
+        expect(useAgentStore().getSession(task.id)).toBeNull()
     })
 
     it('updates the selected contact from the saved PATCH response', async () => {

@@ -67,6 +67,7 @@ export const useJobPostImportStore = defineStore('job-post-import', () => {
     )
     const task = computed(() => agentState.value?.task ?? null)
     const taskId = computed(() => session.value?.taskId ?? null)
+    const taskUrl = computed(() => session.value?.url ?? null)
     const hasSession = computed(() => session.value !== null)
     const saving = computed(() => resultState.value?.saving ?? false)
     const cancelling = computed(() => agentState.value?.cancelling ?? false)
@@ -314,6 +315,24 @@ export const useJobPostImportStore = defineStore('job-post-import', () => {
         await agentStore.cancelTask(currentTaskId).catch(() => undefined)
     }
 
+    /** Ends the selected import and removes it, because the user entered the post by hand. */
+    async function discard() {
+        const currentTaskId = taskId.value
+
+        if (currentTaskId === null) {
+            return
+        }
+
+        if (agentStore.isTaskActive(currentTaskId)) {
+            // A failed cancel keeps the import in the list, where the user can cancel it again.
+            await agentStore.cancelTask(currentTaskId).catch(() => undefined)
+        }
+
+        if (agentStore.dismissSession(currentTaskId)) {
+            updateResultState(currentTaskId, null)
+        }
+    }
+
     function clearRestoredCancellation() {
         let selectedCleared = false
 
@@ -356,6 +375,7 @@ export const useJobPostImportStore = defineStore('job-post-import', () => {
     return {
         hasSession,
         taskId,
+        taskUrl,
         items,
         dialogOpen,
         url,
@@ -374,6 +394,7 @@ export const useJobPostImportStore = defineStore('job-post-import', () => {
         selectTask,
         retry,
         cancel,
+        discard,
         clearRestoredCancellation,
         consumeImportedItem,
     }

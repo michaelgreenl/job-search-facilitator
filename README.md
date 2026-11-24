@@ -37,6 +37,8 @@ A host-side bridge connects the client to Codex or Claude, and to Chrome. It run
 - **Search reports:** Browse dated reports, ranked recommendations, job descriptions, and source links.
 - **User labels:** Mark roles as `P1`, `P2`, `quick-app`, or `forgo`.
 - **Job import:** Submit a job URL for the Agent to inspect and return as structured data. Several imports can run at the same time.
+- **Manual entry:** Add a job post or an outreach contact by hand. Only the role title or the name is required. Edit the details of each post and contact later.
+- **Task control:** Pause, resume, or cancel a running Agent task. A task pauses while its manual entry form is open.
 - **Saved state:** Restore filters, selections, and active Agent tasks after navigation or reloads.
 
 #### Apply Workspace
@@ -44,7 +46,7 @@ A host-side bridge connects the client to Codex or Claude, and to Chrome. It run
 - **Application queue:** Show labeled roles that have not reached an applied state.
 - **Application files:** Store a resume, cover letter, and application-page capture for each role. Use the [SingleFile](https://www.getsinglefile.com/) browser extension to save application-page snapshots as a single HTML file.
 - **Application status:** Move roles through applied, interviewing, rejected, and hired states.
-- **Outreach:** Discover relevant contacts, edit message drafts, and record sent messages or responses.
+- **Outreach:** Find relevant contacts with the Agent or add them by hand, edit message drafts, and record sent messages or responses.
 
 #### Track Workspace
 

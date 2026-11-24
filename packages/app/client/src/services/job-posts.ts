@@ -1,6 +1,7 @@
 import {
     parseApplyQueueItems,
     parseJobPost,
+    parseJobPostDetails,
     parseJobPosts,
     parseRecordedJobUpdates,
     parseTrackedJobPosts,
@@ -8,6 +9,7 @@ import {
     parseUserAddedJobPost,
     parseUserAddedJobPosts,
     type CreateUserAddedJobPostInput,
+    type JobPostDetailsInput,
     type RecordedJobUpdateChange,
     type UpdateJobPostInput,
 } from '@job-search-facilitator/core'
@@ -71,6 +73,30 @@ export async function createUserAddedJobPost(input: CreateUserAddedJobPostInput)
     })
 
     return parseApiResponse(response, parseUserAddedJobPost, path)
+}
+
+/** Saves a post that the user entered. */
+export async function createManualJobPost(input: JobPostDetailsInput) {
+    const path = '/job-posts/manual'
+    const response = await fetch(`${apiUrl}${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+    })
+
+    return parseApiResponse(response, parseUserAddedJobPost, path)
+}
+
+/** Replaces the details of a post with the details that the user edited. */
+export async function updateJobPostDetails(id: string, input: JobPostDetailsInput) {
+    const path = `/job-posts/${encodeURIComponent(id)}/details`
+    const response = await fetch(`${apiUrl}${path}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(input),
+    })
+
+    return parseApiResponse(response, parseJobPostDetails, path)
 }
 
 export async function removeUserAddedJobPost(id: string) {

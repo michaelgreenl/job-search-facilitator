@@ -32,14 +32,21 @@ export type JobPostViewPanelMode =
 </script>
 
 <script setup lang="ts">
-import { USER_LABELS, type JobPost, type UserLabel } from '@job-search-facilitator/core'
-import { computed } from 'vue'
+import {
+    USER_LABELS,
+    type JobPost,
+    type JobPostDetails,
+    type UserLabel,
+} from '@job-search-facilitator/core'
+import { computed, shallowRef, watch } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDropdown, { type BaseDropdownOption } from '@/components/base/BaseDropdown.vue'
 import BasePanel from '@/components/base/BasePanel.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
+import EditIcon from '@/components/svgs/EditIcon.vue'
 import TrashIcon from '@/components/svgs/TrashIcon.vue'
 
+import JobPostDetailsForm from './JobPostDetailsForm.vue'
 import JobPostLabel from './JobPostLabel.vue'
 import JobPostNotesButton from './JobPostNotesButton.vue'
 import { USER_LABEL_OPTIONS } from './job-post-labels'
@@ -69,7 +76,23 @@ const emit = defineEmits<{
     toggleNotes: []
     uploadArtifact: [kind: ApplicationArtifactKind, file: File]
     back: []
+    /** The user saved edited details. The owner of the description updates its copy. */
+    detailsSaved: [details: JobPostDetails]
 }>()
+
+const editing = shallowRef(false)
+
+watch(
+    () => props.post.id,
+    () => {
+        editing.value = false
+    },
+)
+
+function finishEdit(details: JobPostDetails) {
+    editing.value = false
+    emit('detailsSaved', details)
+}
 
 const RESUME_LABELS = new Map([
     ['frontend', 'Frontend'],
@@ -224,14 +247,26 @@ function selectArtifact(kind: ApplicationArtifactKind, event: Event) {
         as="aside"
         :active="active"
         :adjacent="adjacent"
+        :eyebrow="editing ? 'Edit' : undefined"
+        :title="editing ? 'Job post' : undefined"
         :back-label="backLabel"
         back-test-id="back-to-job-posts"
         :back-mobile-only="backMobileOnly"
         @back="emit('back')"
     >
-        <template v-if="removable" #controls>
+        <template v-if="!editing" #controls>
             <BaseButton
-                class="remove-post-control"
+                class="edit-post-control"
+                preset="icon"
+                tooltip="Edit job post"
+                data-testid="edit-job-post"
+                aria-label="Edit job post"
+                @click="editing = true"
+            >
+                <EditIcon class="panel-control-icon" />
+            </BaseButton>
+            <BaseButton
+                v-if="removable"
                 preset="icon"
                 tooltip="Delete job post"
                 data-testid="delete-user-added-job-post"
@@ -244,7 +279,16 @@ function selectArtifact(kind: ApplicationArtifactKind, event: Event) {
             </BaseButton>
         </template>
 
+        <JobPostDetailsForm
+            v-if="editing"
+            :post="post"
+            :description="description ?? null"
+            @saved="finishEdit"
+            @cancel="editing = false"
+        />
+
         <section
+            v-else
             class="post-viewer"
             data-testid="job-post-viewer"
             :data-post-id="post.id"
@@ -526,7 +570,7 @@ function selectArtifact(kind: ApplicationArtifactKind, event: Event) {
     text-transform: uppercase;
 }
 
-.remove-post-control {
+.edit-post-control {
     margin-left: auto;
 }
 

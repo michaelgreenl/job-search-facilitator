@@ -33,7 +33,9 @@ const emit = defineEmits<{
 
 const draft = defineModel<string>('draft', { required: true })
 const request = defineModel<string>('request', { required: true })
-const canSubmit = computed(() => request.value.trim().length > 0)
+// The Agent revises a message. A contact that the user entered starts with none.
+const hasDraft = computed(() => draft.value.trim().length > 0)
+const canSubmit = computed(() => hasDraft.value && request.value.trim().length > 0)
 const copyFeedbackId = useId()
 </script>
 
@@ -62,6 +64,7 @@ const copyFeedbackId = useId()
                         v-model="draft"
                         class="text-field draft-textarea"
                         aria-label="Outreach message"
+                        placeholder="Write your message"
                         :disabled="running"
                     ></textarea>
                     <div class="draft-actions">
@@ -133,8 +136,8 @@ const copyFeedbackId = useId()
                         data-testid="outreach-draft-request"
                         rows="1"
                         aria-label="Request draft changes"
-                        :disabled="running"
-                        placeholder="Request changes"
+                        :disabled="running || !hasDraft"
+                        :placeholder="hasDraft ? 'Request changes' : 'Write a message first'"
                         @keydown.enter.exact.prevent="emit('submit')"
                     ></textarea>
                     <BaseButton

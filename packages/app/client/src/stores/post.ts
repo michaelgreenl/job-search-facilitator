@@ -2,12 +2,14 @@ import {
     type ApplyQueueItem,
     type CreateUserAddedJobPostInput,
     type JobPost,
+    type JobPostDetailsInput,
     type UpdateJobPostInput,
     type UserAddedJobPost,
 } from '@job-search-facilitator/core'
 import { defineStore } from 'pinia'
 import { ref, shallowRef } from 'vue'
 import {
+    createManualJobPost,
     createUserAddedJobPost,
     fetchApplyQueue as requestApplyQueue,
     fetchJobPost as requestJobPost,
@@ -15,6 +17,7 @@ import {
     fetchUserAddedJobPosts,
     removeUserAddedJobPost as requestUserAddedJobPostRemoval,
     updateJobPost as requestJobPostUpdate,
+    updateJobPostDetails,
 } from '@/services/job-posts'
 
 export const usePostStore = defineStore('posts', () => {
@@ -136,6 +139,22 @@ export const usePostStore = defineStore('posts', () => {
     const addUserAddedPost = (input: CreateUserAddedJobPostInput) =>
         load(() => createUserAddedJobPost(input), saveUserAddedPost)
 
+    const addManualPost = (input: JobPostDetailsInput) =>
+        load(() => createManualJobPost(input), saveUserAddedPost)
+
+    /** Saves the details that the user edited. A user-added post keeps its new description. */
+    async function savePostDetails(id: string, input: JobPostDetailsInput) {
+        const details = await updateJobPostDetails(id, input)
+        const userAddedPost = userAddedPosts.value.find(({ post }) => post.id === id)
+
+        if (userAddedPost !== undefined) {
+            userAddedMutationRevisions.set(id, ++userAddedMutationRevision)
+            userAddedPost.jobPostSnapshot = details.jobPostSnapshot
+        }
+
+        return { ...details, post: savePost(details.post) }
+    }
+
     const removeUserAddedPost = (id: string) =>
         load(
             async () => {
@@ -183,6 +202,8 @@ export const usePostStore = defineStore('posts', () => {
         fetchApplyQueue,
         fetchUserAddedPosts,
         addUserAddedPost,
+        addManualPost,
+        savePostDetails,
         removeUserAddedPost,
         fetchPost,
         updatePost,

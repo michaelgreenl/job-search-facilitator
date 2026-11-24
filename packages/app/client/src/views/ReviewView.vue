@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
     type JobPost,
+    type JobPostDetails,
     type JobSearchReport,
     type UserAddedJobPost,
     type UserLabel,
@@ -10,8 +11,10 @@ import { computed, onMounted, onUnmounted, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDropdown, { type BaseDropdownOption } from '@/components/base/BaseDropdown.vue'
+import BasePanel from '@/components/base/BasePanel.vue'
 import BasePopUp from '@/components/base/BasePopUp.vue'
 import { useBreakpoints } from '@/composables/useBreakpoints'
+import JobPostDetailsForm from '@/components/job-posts/JobPostDetailsForm.vue'
 import JobPostListPanel from '@/components/job-posts/JobPostListPanel.vue'
 import JobPostViewPanel, {
     type JobPostViewPanelMode,
@@ -19,12 +22,13 @@ import JobPostViewPanel, {
 } from '@/components/job-posts/JobPostViewPanel.vue'
 import JobPostImportPanel from '@/components/review/JobPostImportPanel.vue'
 import ReviewSourcePanel from '@/components/review/ReviewSourcePanel.vue'
+import ManualEntryIcon from '@/components/svgs/ManualEntryIcon.vue'
 import { readSessionStorage, writeSessionStorage } from '@/services/session-storage'
 import { useJobPostImportStore } from '@/stores/job-post-import'
 import { useReportStore } from '@/stores/report'
 import { usePostStore } from '@/stores/post'
 
-type ActivePanel = 'sources' | 'posts' | 'viewer' | 'import'
+type ActivePanel = 'sources' | 'posts' | 'viewer' | 'import' | 'manual'
 type PostFilter = 'all' | 'labeled' | 'unreviewed' | 'forgone'
 type ReviewSource = { kind: 'report'; reportId: string } | { kind: 'user-added' }
 
@@ -65,6 +69,7 @@ const importStore = useJobPostImportStore()
 const {
     hasSession: hasImportSession,
     taskId: importTaskId,
+    taskUrl: importTaskUrl,
     items: importItems,
     dialogOpen: importDialogOpen,
     url: addPostUrl,
@@ -84,6 +89,8 @@ const postFilter = shallowRef<PostFilter>(
 )
 const selectedSource = shallowRef<ReviewSource | null>(null)
 const selectedItem = shallowRef<ReviewItem | null>(null)
+// The job post URL that the manual entry form starts with.
+const manualEntryUrl = shallowRef<string | null>(null)
 const labelUpdating = shallowRef(false)
 const postRemoving = shallowRef(false)
 const labelError = shallowRef<string | null>(null)
@@ -165,7 +172,11 @@ function pushSelectionState(source?: ReviewSource, postId?: string, replace = fa
 }
 
 function restoreRouteSelection() {
-    if (activePanel.value === 'import' || selectionNavigationPending) {
+    if (
+        activePanel.value === 'import' ||
+        activePanel.value === 'manual' ||
+        selectionNavigationPending
+    ) {
         return
     }
 
@@ -299,9 +310,9 @@ watch(bp.isLaptop, () => {
     restoreRouteSelection()
 })
 watch(postFilter, (filter) => writeSessionStorage(postFilterStorageKey, filter))
-// An import opens its saved post only while its panel is open.
+// An import opens its saved post only while its panel, or its manual entry form, is open.
 watch(activePanel, (panel) => {
-    if (panel !== 'import') {
+    if (panel !== 'import' && panel !== 'manual') {
         importStore.selectTask(null)
     }
 })
@@ -377,6 +388,15 @@ function showImportProgress(taskId: string) {
     }
 }
 
+function showUserAddedItem(item: UserAddedJobPost) {
+    const source = { kind: 'user-added' } satisfies ReviewSource
+    selectedSource.value = source
+    selectedItem.value = toReviewItem(item)
+    labelError.value = null
+    activePanel.value = 'viewer'
+    pushSelectionState(source, item.post.id)
+}
+
 watch(
     importedItem,
     (savedItem) => {
@@ -384,16 +404,58 @@ watch(
             return
         }
 
-        const source = { kind: 'user-added' } satisfies ReviewSource
-        selectedSource.value = source
-        selectedItem.value = toReviewItem(savedItem)
-        labelError.value = null
-        activePanel.value = 'viewer'
-        pushSelectionState(source, savedItem.post.id)
+        showUserAddedItem(savedItem)
         importStore.consumeImportedItem(savedItem)
     },
     { immediate: true },
 )
+
+// A report keeps its own copy of each description.
+function saveEditedDetails({ post, jobPostSnapshot }: JobPostDetails) {
+    for (const report of reportStore.reports) {
+        for (const result of report.results) {
+            if (result.post.id === post.id) {
+                result.jobPostSnapshot = jobPostSnapshot
+            }
+        }
+    }
+
+    if (selectedItem.value?.post.id === post.id) {
+        selectedItem.value = {
+            ...selectedItem.value,
+            description: jobPostSnapshot?.description ?? null,
+        }
+    }
+}
+
+// The form opens from the Add job post box, or from an import that it replaces.
+function showManualEntry() {
+    manualEntryUrl.value = hasImportSession.value
+        ? importTaskUrl.value
+        : addPostUrl.value.trim() || null
+    importStore.closeDialog()
+    activePanel.value = 'manual'
+}
+
+function closeManualEntry() {
+    if (hasImportSession.value) {
+        activePanel.value = 'import'
+    } else {
+        showImportPosts()
+    }
+}
+
+async function finishManualEntry({ post }: JobPostDetails) {
+    await importStore.discard()
+
+    const savedItem = postStore.userAddedPosts.find((item) => item.post.id === post.id)
+
+    if (savedItem === undefined) {
+        showImportPosts()
+    } else {
+        showUserAddedItem(savedItem)
+    }
+}
 
 function selectItem(item: ReviewItem) {
     selectedItem.value = item
@@ -554,6 +616,15 @@ onMounted(() => {
                             @input="importStore.clearUrlError"
                         />
                         <BaseButton
+                            preset="icon"
+                            tooltip="Manual entry"
+                            data-testid="job-post-manual-entry"
+                            aria-label="Manual entry"
+                            @click="showManualEntry"
+                        >
+                            <ManualEntryIcon class="manual-entry-icon" />
+                        </BaseButton>
+                        <BaseButton
                             class="submit-button"
                             data-testid="start-job-post-import"
                             icon-size="lg"
@@ -574,7 +645,7 @@ onMounted(() => {
                 class="report-list-panel glass-frame"
                 data-testid="review-sources-panel"
                 :active="activePanel === 'sources'"
-                :adjacent="activePanel === 'import'"
+                :adjacent="activePanel === 'import' || activePanel === 'manual'"
                 :reports="reportStore.reports"
                 :selected-report-id="selectedReport?.id ?? null"
                 :user-added-selected="selectedSource?.kind === 'user-added'"
@@ -604,8 +675,31 @@ onMounted(() => {
                 :task-id="importTaskId"
                 @back="showImportPosts"
                 @cancel="importStore.cancel"
+                @manual-entry="showManualEntry"
                 @retry="importStore.retry"
             />
+
+            <BasePanel
+                v-if="activePanel === 'manual'"
+                class="manual-entry-panel glass-frame"
+                data-testid="review-manual-entry-panel"
+                aria-label="Add job post"
+                active
+                :adjacent="false"
+                eyebrow="Manual entry"
+                title="Add job post"
+                :back-label="hasImportSession ? 'Back to import' : 'Back to added job posts'"
+                back-test-id="back-from-manual-entry"
+                @back="closeManualEntry"
+            >
+                <JobPostDetailsForm
+                    :post="null"
+                    :description="null"
+                    :initial-url="manualEntryUrl"
+                    @saved="finishManualEntry"
+                    @cancel="closeManualEntry"
+                />
+            </BasePanel>
 
             <JobPostListPanel
                 class="glass-frame"
@@ -667,6 +761,7 @@ onMounted(() => {
                 :removing="postRemoving"
                 :mode="reviewViewerMode"
                 @back="showPosts"
+                @details-saved="saveEditedDetails"
                 @remove="removeUserAddedPost"
                 @update-label="updateUserLabel"
             />
@@ -730,6 +825,16 @@ onMounted(() => {
 .submit-button {
     flex: 0 0 auto;
     font-size: 1.25rem;
+}
+
+.manual-entry-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
 }
 
 .item-count {

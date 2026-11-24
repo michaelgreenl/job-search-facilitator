@@ -102,6 +102,28 @@ describe('AgentTaskPanel', () => {
         })
     })
 
+    it('pauses a running task when the manual entry form opens', async () => {
+        const task = makeAgentTask()
+        const onManualEntry = vi.fn()
+        const { root, pinia } = mountPanel({
+            running: true,
+            taskId: task.id,
+            manualEntry: true,
+            onManualEntry,
+        })
+        const store = useAgentStore(pinia)
+        store.taskStates = { [task.id]: makeAgentTaskState(task) }
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(jsonResponse(task, 202))),
+        )
+
+        root.querySelector<HTMLButtonElement>('[data-testid="agent-task-manual-entry"]')!.click()
+
+        expect(onManualEntry).toHaveBeenCalledOnce()
+        await vi.waitFor(() => expect(store.getTaskState(task.id)?.paused).toBe(true))
+    })
+
     it('blocks another cancellation while cancellation is pending', () => {
         const { root, onCancel } = mountPanel({ cancelling: true, running: true })
         const cancel = root.querySelector<HTMLButtonElement>('[data-testid="agent-task-cancel"]')

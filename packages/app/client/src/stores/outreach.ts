@@ -8,6 +8,7 @@ import {
     type DraftRevisionResult,
     type JobPost,
     type OutreachContact,
+    type OutreachContactDetailsInput,
     type StartAgentTaskInput,
 } from '@job-search-facilitator/core'
 import { defineStore } from 'pinia'
@@ -113,6 +114,14 @@ interface OutreachResultState {
     retry: 'save' | 'task' | null
 }
 
+/** The manual entry form for a contact. */
+interface ContactForm {
+    /** The contact to edit. Null adds a contact. */
+    contact: OutreachContact | null
+    /** The discovery task that a new contact replaces. */
+    taskId: string | null
+}
+
 const isOutreachSession = (session: AgentSession): session is OutreachAgentSession =>
     session.kind === 'outreach-contact' || session.kind === 'outreach-draft'
 
@@ -136,6 +145,7 @@ export const useOutreachStore = defineStore('outreach', () => {
     const contactsError = shallowRef<string | null>(null)
     const contactListReturnPostId = shallowRef(returnPostId)
     const resultStates = shallowRef<Record<string, OutreachResultState>>({})
+    const contactForm = shallowRef<ContactForm | null>(null)
     let contactRequestRevision = 0
     let contactUpdateRevision = 0
     const contactResultQueues = new Map<string, Promise<void>>()
@@ -284,6 +294,7 @@ export const useOutreachStore = defineStore('outreach', () => {
         contactUpdateRevision += 1
         contacts.value = []
         contact.value = null
+        contactForm.value = null
         draft.value = ''
         assistantReply.value = null
         contactUpdating.value = false
@@ -573,6 +584,58 @@ export const useOutreachStore = defineStore('outreach', () => {
                 draftSaving.value = false
             }
         }
+    }
+
+    function openContactForm(editedContact: OutreachContact | null, replacedTaskId?: string) {
+        contactForm.value = { contact: editedContact, taskId: replacedTaskId ?? null }
+    }
+
+    function closeContactForm() {
+        contactForm.value = null
+    }
+
+    /** Saves the contact that the open form adds or edits, then opens its draft. */
+    async function saveContactForm(details: OutreachContactDetailsInput) {
+        const activePostId = postId.value
+        const form = contactForm.value
+
+        if (activePostId === null || form === null) {
+            return null
+        }
+
+        const savedContact =
+            form.contact === null
+                ? await createOutreachContact(activePostId, { ...details, draftMessage: null })
+                : await updateOutreachContact(activePostId, form.contact.id, details)
+
+        if (postId.value !== activePostId) {
+            return savedContact
+        }
+
+        const replacedSession = outreachSessions.value.find(({ taskId }) => taskId === form.taskId)
+
+        // The user entered the contact that this task looked for.
+        if (replacedSession !== undefined) {
+            if (agentStore.isTaskActive(replacedSession.taskId)) {
+                await agentStore.cancelTask(replacedSession.taskId).catch(() => undefined)
+            }
+
+            finishTaskSession(replacedSession)
+        }
+
+        contacts.value = [
+            savedContact,
+            ...contacts.value.filter(({ id }) => id !== savedContact.id),
+        ]
+        contactForm.value = null
+
+        if (contact.value?.id === savedContact.id) {
+            contact.value = savedContact
+        } else {
+            selectContact(savedContact)
+        }
+
+        return savedContact
     }
 
     async function removeContact(contactId: string) {
@@ -992,6 +1055,7 @@ export const useOutreachStore = defineStore('outreach', () => {
         restoreContactListPending,
         contactsLoading,
         contactsError,
+        contactForm,
         drafting,
         taskVisible,
         hasTaskForPost,
@@ -1006,6 +1070,9 @@ export const useOutreachStore = defineStore('outreach', () => {
         fetchContacts,
         selectContact,
         clearContact,
+        openContactForm,
+        closeContactForm,
+        saveContactForm,
         removeContact,
         saveDraft,
         updateContactMessaged,

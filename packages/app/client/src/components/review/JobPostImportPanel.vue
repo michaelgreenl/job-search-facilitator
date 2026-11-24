@@ -16,6 +16,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     cancel: []
+    manualEntry: []
     retry: []
     back: []
 }>()
@@ -46,7 +47,9 @@ const statusTestId = computed(() =>
         cancel-test-id="cancel-job-post-import"
         :retry-available="retryAvailable"
         retry-test-id="retry-job-post-import"
+        manual-entry
         @back="emit('back')"
+        @manual-entry="emit('manualEntry')"
         @cancel="emit('cancel')"
         @retry="emit('retry')"
     />

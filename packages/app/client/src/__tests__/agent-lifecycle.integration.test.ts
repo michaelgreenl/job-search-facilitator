@@ -228,6 +228,21 @@ describe('Agent feature lifecycle integration', () => {
         FakeEventSource.reset()
     })
 
+    it('cancels and removes an import that a manual entry replaces', async () => {
+        const context = createLifecycleContext()
+        context.importStore.url = importUrl
+        context.importStore.submitUrl()
+        await vi.waitFor(() => {
+            expect(context.agentStore.getTaskState(importTaskId)?.task?.status).toBe('running')
+        })
+
+        await context.importStore.discard()
+
+        expect(context.bridge.tasks.get(importTaskId)?.status).toBe('cancelled')
+        expect(context.importStore.hasSession).toBe(false)
+        expect(context.agentStore.getSession(importTaskId)).toBeNull()
+    })
+
     it('offers retry without saving a job when the import reports a browser failure', async () => {
         const context = createLifecycleContext()
         context.importStore.url = importUrl

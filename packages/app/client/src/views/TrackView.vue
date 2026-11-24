@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
     type ApplicationStatus,
+    type JobPostDetails,
     type OutreachContact,
     type TrackedJobPost,
 } from '@job-search-facilitator/core'
@@ -26,6 +27,7 @@ const postStore = usePostStore()
 const outreachStore = useOutreachStore()
 const {
     contact: outreachContact,
+    contactForm: outreachContactForm,
     contacts: outreachContacts,
     contactsError: outreachContactsError,
     contactsLoading: outreachContactsLoading,
@@ -284,16 +286,25 @@ function handleContactRemoved() {
     void loadTrackedPosts(false)
 }
 
-function handleDraftSaved(contact: OutreachContact) {
+// Keeps a contact that the outreach panel saved: a new draft, edited details, or a new contact.
+function saveEntryContact(contact: OutreachContact) {
     entries.value = entries.value.map((entry) =>
         entry.post.id === contact.jobPostId
             ? {
                   ...entry,
-                  contacts: entry.contacts.map((savedContact) =>
-                      savedContact.id === contact.id ? contact : savedContact,
-                  ),
+                  contacts: entry.contacts.some(({ id }) => id === contact.id)
+                      ? entry.contacts.map((savedContact) =>
+                            savedContact.id === contact.id ? contact : savedContact,
+                        )
+                      : [contact, ...entry.contacts],
               }
             : entry,
+    )
+}
+
+function saveEditedDetails({ post, jobPostSnapshot }: JobPostDetails) {
+    entries.value = entries.value.map((entry) =>
+        entry.post.id === post.id ? { ...entry, jobPostSnapshot } : entry,
     )
 }
 
@@ -321,11 +332,12 @@ function showOutreachTask(taskId: string) {
     }
 }
 
-async function discoverContact() {
+/** Opens the outreach panel for the selected post. Returns the post when outreach can start. */
+function openOutreachPanel() {
     const entry = selectedEntry.value
 
     if (entry === null || outreachDisabled.value) {
-        return
+        return null
     }
 
     if (outreachPostId.value !== entry.post.id) {
@@ -335,7 +347,21 @@ async function discoverContact() {
 
     outreachExpanded.value = false
     activePanel.value = 'outreach'
-    await outreachStore.startContactDiscovery(entry.post).catch(() => false)
+    return entry.post
+}
+
+async function discoverContact() {
+    const post = openOutreachPanel()
+
+    if (post !== null) {
+        await outreachStore.startContactDiscovery(post).catch(() => false)
+    }
+}
+
+function addContact() {
+    if (openOutreachPanel() !== null) {
+        outreachStore.openContactForm(null)
+    }
 }
 
 async function cancelOutreach() {
@@ -532,7 +558,9 @@ watch(
             :recently-messaged-contact-id="recentlyMessagedContactId"
             :status-error="statusError"
             :status-updating="statusUpdating"
+            @add-contact="addContact"
             @back="activePanel = 'posts'"
+            @details-saved="saveEditedDetails"
             @discover-contact="discoverContact"
             @open-job-description="openJobDescription"
             @retry-outreach-contacts="retryOutreachContacts"
@@ -564,7 +592,7 @@ watch(
         />
 
         <OutreachPanel
-            v-if="selectedEntry && (outreachTaskVisible || outreachContact)"
+            v-if="selectedEntry && (outreachTaskVisible || outreachContact || outreachContactForm)"
             class="track-panel track-outreach glass-frame"
             data-testid="track-outreach-panel"
             :active="activePanel === 'outreach'"
@@ -576,7 +604,8 @@ watch(
             @cancel="cancelOutreach"
             @collapse="collapseOutreach"
             @contact-removed="handleContactRemoved"
-            @draft-saved="handleDraftSaved"
+            @contact-saved="saveEntryContact"
+            @draft-saved="saveEntryContact"
             @expand="expandOutreach"
             @messaged-updated="handleMessagedUpdate"
             @retry="retryOutreach"

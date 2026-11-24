@@ -3,18 +3,22 @@ import {
     APPLICATION_STATUSES,
     type ApplicationArtifactKind,
     type ApplicationStatus,
+    type JobPostDetails,
     type OutreachContact,
     type TrackedJobPost,
 } from '@job-search-facilitator/core'
-import { computed } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDropdown, { type BaseDropdownOption } from '@/components/base/BaseDropdown.vue'
 import BasePanel from '@/components/base/BasePanel.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { APPLICATION_STATUS_LABELS } from '@/components/job-posts/job-post-labels'
+import JobPostDetailsForm from '@/components/job-posts/JobPostDetailsForm.vue'
 import JobPostNotesButton from '@/components/job-posts/JobPostNotesButton.vue'
 import OutreachContactList from '@/components/outreach/OutreachContactList.vue'
 import OutreachDiscoverButton from '@/components/outreach/OutreachDiscoverButton.vue'
+import EditIcon from '@/components/svgs/EditIcon.vue'
+import ManualEntryIcon from '@/components/svgs/ManualEntryIcon.vue'
 import { applicationArtifactUrl } from '@/services/application-artifacts'
 import type { OutreachTaskItem } from '@/stores/outreach'
 
@@ -37,7 +41,10 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+    addContact: []
     back: []
+    /** The user saved edited details. The owner of the entry updates its copy. */
+    detailsSaved: [details: JobPostDetails]
     discoverContact: []
     openJobDescription: []
     retryOutreachContacts: []
@@ -67,6 +74,19 @@ const artifactLabels: Record<ApplicationArtifactKind, string> = {
 }
 
 const statusLabel = computed(() => APPLICATION_STATUS_LABELS[props.entry.post.applicationStatus])
+const editing = shallowRef(false)
+
+watch(
+    () => props.entry.post.id,
+    () => {
+        editing.value = false
+    },
+)
+
+function finishEdit(details: JobPostDetails) {
+    editing.value = false
+    emit('detailsSaved', details)
+}
 const formatDate = (value: string) =>
     new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' }).format(
         new Date(value),
@@ -85,12 +105,23 @@ function selectStatus(value: string) {
         class="tracked-job-panel glass-frame"
         :active="active"
         :adjacent="adjacent"
+        :eyebrow="editing ? 'Edit' : undefined"
+        :title="editing ? 'Job post' : undefined"
         :back-label="active || backOnDesktop ? 'Back to tracked jobs' : undefined"
         back-test-id="back-to-tracked-jobs"
         :back-mobile-only="!backOnDesktop"
         @back="emit('back')"
     >
+        <JobPostDetailsForm
+            v-if="editing"
+            :post="entry.post"
+            :description="entry.jobPostSnapshot?.description ?? null"
+            @saved="finishEdit"
+            @cancel="editing = false"
+        />
+
         <div
+            v-else
             :key="entry.post.id"
             class="tracked-job-content"
             data-testid="tracked-job-detail"
@@ -99,7 +130,18 @@ function selectStatus(value: string) {
             <header class="job-heading">
                 <div class="job-heading-top">
                     <span class="eyebrow">{{ entry.post.company }}</span>
-                    <JobPostNotesButton :open="notesOpen" @click="emit('toggleNotes')" />
+                    <div class="job-heading-controls">
+                        <BaseButton
+                            preset="icon"
+                            tooltip="Edit job post"
+                            data-testid="edit-job-post"
+                            aria-label="Edit job post"
+                            @click="editing = true"
+                        >
+                            <EditIcon class="control-icon" />
+                        </BaseButton>
+                        <JobPostNotesButton :open="notesOpen" @click="emit('toggleNotes')" />
+                    </div>
                 </div>
                 <h2>{{ entry.post.roleTitle }}</h2>
                 <span v-if="entry.post.location" class="location">{{ entry.post.location }}</span>
@@ -171,12 +213,24 @@ function selectStatus(value: string) {
                     </template>
                 </OutreachContactList>
                 <p v-if="contactError" class="error" role="alert">{{ contactError }}</p>
-                <OutreachDiscoverButton
-                    class="outreach-discover-button"
-                    :disabled="outreachDisabled"
-                    test-id="track-discover-contact"
-                    @click="emit('discoverContact')"
-                />
+                <div class="add-contact-actions">
+                    <BaseButton
+                        preset="icon"
+                        tooltip="Manual entry"
+                        data-testid="track-manual-entry"
+                        aria-label="Manual entry"
+                        :disabled="outreachDisabled"
+                        @click="emit('addContact')"
+                    >
+                        <ManualEntryIcon class="control-icon" />
+                    </BaseButton>
+                    <OutreachDiscoverButton
+                        :disabled="outreachDisabled"
+                        :unavailable="entry.post.company === null"
+                        test-id="track-discover-contact"
+                        @click="emit('discoverContact')"
+                    />
+                </div>
             </section>
 
             <section class="detail-section activity-section">
@@ -296,7 +350,26 @@ function selectStatus(value: string) {
     gap: $space-3;
 }
 
-.outreach-discover-button {
+.job-heading-controls {
+    display: flex;
+    gap: $space-2;
+    align-items: center;
+}
+
+.control-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
+}
+
+.add-contact-actions {
+    display: flex;
+    gap: $space-3;
+    align-items: center;
     justify-self: end;
 }
 
