@@ -126,6 +126,12 @@ async function mountApply(pinia = createPinia()) {
     await expect.element(page.getByTestId(`job-post-card-${applyPost.id}`)).toBeVisible()
 }
 
+// Opens the outreach panel of the selected post, then starts a task from it.
+async function startOutreach() {
+    await page.getByTestId('discover-contacts').click()
+    await page.getByTestId('discover-another-contact').click()
+}
+
 async function expectVisible(locator: ReturnType<typeof page.getByTestId>, visible: boolean) {
     if (visible) {
         await expect.element(locator).toBeVisible()
@@ -418,7 +424,7 @@ describe('running Agent task panel layout', () => {
         const viewer = page.getByTestId('apply-viewer-panel')
 
         await page.getByTestId(`job-post-card-${applyPost.id}`).click()
-        await page.getByTestId('discover-contacts').click()
+        await startOutreach()
         await vi.waitFor(() => expect(agentBridge.tasks.size).toBe(1))
         const taskId = [...agentBridge.tasks.keys()][0]!
 
@@ -478,7 +484,7 @@ describe('running Agent task panel layout', () => {
             vi.stubGlobal('fetch', bridge.fetch)
             await mountApply()
             await page.getByTestId(`job-post-card-${applyPost.id}`).click()
-            await page.getByTestId('discover-contacts').click()
+            await startOutreach()
             await vi.waitFor(() => expect(bridge.tasks.size).toBe(1))
             const taskId = [...bridge.tasks.keys()][0]!
             await expect.element(page.getByTestId('outreach-cancel')).toBeVisible()
@@ -499,7 +505,7 @@ describe('running Agent task panel layout', () => {
             await page.getByTestId(`job-post-card-${applySecondPost.id}`).click()
             expect(useAgentStore().getSession(taskId)).toBeNull()
             await page.getByTestId(`job-post-card-${applyPost.id}`).click()
-            await page.getByTestId('discover-contacts').click()
+            await startOutreach()
 
             await vi.waitFor(() => expect(bridge.tasks.size).toBe(2))
             await expect.element(page.getByTestId('outreach-cancel')).toBeVisible()
@@ -574,7 +580,7 @@ describe('running Agent task panel layout', () => {
         await mountApply()
 
         await page.getByTestId(`job-post-card-${applyPost.id}`).click()
-        await page.getByTestId('discover-contacts').click()
+        await startOutreach()
         await vi.waitFor(() => expect(agentBridge.tasks.size).toBe(1))
         const firstTaskId = [...agentBridge.tasks.keys()][0]!
 
@@ -624,13 +630,13 @@ describe('running Agent task panel layout', () => {
         await mountApply()
 
         await page.getByTestId(`job-post-card-${applyPost.id}`).click()
-        await page.getByTestId('discover-contacts').click()
+        await startOutreach()
         await vi.waitFor(() => expect(agentBridge.tasks.size).toBe(1))
         const firstTaskId = [...agentBridge.tasks.keys()][0]!
 
         await page.getByTestId('back-to-job-posts').click()
         await page.getByTestId(`job-post-card-${applySecondPost.id}`).click()
-        await page.getByTestId('discover-contacts').click()
+        await startOutreach()
         await vi.waitFor(() => expect(agentBridge.tasks.size).toBe(2))
         const secondTaskId = [...agentBridge.tasks.keys()].find((taskId) => taskId !== firstTaskId)!
         await vi.waitFor(() => expect(FakeEventSource.instances).toHaveLength(2))

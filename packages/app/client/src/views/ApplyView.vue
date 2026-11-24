@@ -310,24 +310,13 @@ async function openOutreach() {
             return
         }
 
-        const visibleItemCount = outreachStore.contacts.length + outreachStore.tasks.length
+        const [task, ...otherTasks] = outreachStore.tasks
 
-        if (visibleItemCount >= 2) {
-            return
+        // The only item of the post is one task, so its progress opens. In all other cases
+        // the list stays open, where the user starts a task or enters a contact.
+        if (task !== undefined && otherTasks.length === 0 && outreachStore.contacts.length === 0) {
+            outreachStore.openTask(task.taskId)
         }
-
-        const soleTask = outreachStore.tasks[0]
-
-        if (soleTask !== undefined && outreachStore.contacts.length === 0) {
-            outreachStore.openTask(soleTask.taskId)
-            return
-        }
-
-        if (outreachStore.contacts.length > 0) {
-            return
-        }
-
-        await startContactDiscovery(post)
     } catch {
         // The contact list owns the error; preserve the user's current panel.
     }

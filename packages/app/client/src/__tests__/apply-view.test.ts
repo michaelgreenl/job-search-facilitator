@@ -122,6 +122,18 @@ const selectPost = async (root: HTMLElement, postId: string) => {
     )
 }
 
+/** Opens the outreach panel of the selected post, then starts a discovery task from it. */
+const startDiscovery = async (root: HTMLElement) => {
+    findTestButton(root, 'discover-contacts').click()
+    await vi.waitFor(() =>
+        expect(
+            root.querySelector<HTMLButtonElement>('[data-testid="discover-another-contact"]')
+                ?.disabled,
+        ).toBe(false),
+    )
+    findTestButton(root, 'discover-another-contact').click()
+}
+
 const chooseJobPostAction = async (root: HTMLElement, value: string) => {
     const trigger = findTestButton(root, 'job-label-trigger')
     trigger.click()
@@ -622,7 +634,7 @@ describe('apply view', () => {
         const root = await mountApplyView()
 
         await selectPost(root, posts[0]!.id)
-        findTestButton(root, 'discover-contacts').click()
+        await startDiscovery(root)
 
         await vi.waitFor(() => {
             expect(root.querySelector('[data-testid="outreach-task-status"]')).not.toBeNull()
@@ -709,7 +721,7 @@ describe('apply view', () => {
 
         await selectPost(root, posts[0]!.id)
         expect(findTestButton(root, 'discover-contacts').disabled).toBe(false)
-        findTestButton(root, 'discover-contacts').click()
+        await startDiscovery(root)
 
         await vi.waitFor(() => {
             expect(FakeEventSource.instances).toHaveLength(2)
@@ -783,7 +795,7 @@ describe('apply view', () => {
         const root = await mountApplyView(pinia)
 
         await selectPost(root, posts[0]!.id)
-        findTestButton(root, 'discover-contacts').click()
+        await startDiscovery(root)
 
         await vi.waitFor(() =>
             expect(root.querySelector('[data-testid="outreach-cancel"]')).not.toBeNull(),
@@ -849,7 +861,7 @@ describe('apply view', () => {
         const root = await mountApplyView(pinia)
 
         await selectPost(root, posts[0]!.id)
-        findTestButton(root, 'discover-contacts').click()
+        await startDiscovery(root)
         await vi.waitFor(() =>
             expect(root.querySelector('[data-testid="outreach-cancel"]')).not.toBeNull(),
         )
@@ -940,53 +952,25 @@ describe('apply view', () => {
         )
     })
 
-    it('does not start discovery after the Apply view unmounts', async () => {
-        let resolveContacts: ((response: Response) => void) | undefined
-        const contactsResponse = new Promise<Response>((resolve) => {
-            resolveContacts = resolve
-        })
-        const fetchMock = vi.mocked(fetch).mockReset()
-        fetchMock.mockImplementation((input, init) => {
-            const url = requestUrl(input)
-
-            if (url.endsWith('/api/job-posts/apply-queue')) {
-                return Promise.resolve(jsonResponse(applyQueueItems))
-            }
-            if (url.endsWith(`/api/job-posts/${posts[0]!.id}/outreach-contacts`)) {
-                return contactsResponse
-            }
-            if (url.endsWith('/health')) {
-                return Promise.resolve(
-                    jsonResponse({ status: 'healthy', capabilities: ['chrome'] }),
-                )
-            }
-            if (url.endsWith('/tasks') && init?.method === 'POST') {
-                return Promise.resolve(jsonResponse(runningAgentTask, 202))
-            }
-
-            throw new Error(`Unexpected request: ${url}`)
-        })
+    it('opens the contact list of a post with no contacts and starts no task', async () => {
+        const fetchMock = vi
+            .mocked(fetch)
+            .mockReset()
+            .mockResolvedValueOnce(jsonResponse(applyQueueItems))
+            .mockResolvedValueOnce(jsonResponse([]))
         FakeEventSource.reset()
         vi.stubGlobal('EventSource', FakeEventSource)
         const root = await mountApplyView()
 
         await selectPost(root, posts[0]!.id)
         findTestButton(root, 'discover-contacts').click()
-        await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
 
-        const mounted = mountedApps.pop()
-
-        if (mounted === undefined) {
-            throw new Error('Could not find mounted Apply view')
-        }
-
-        mounted.unmount()
-        resolveContacts?.(jsonResponse([]))
-        await new Promise((resolve) => setTimeout(resolve, 0))
-
-        expect(fetchMock.mock.calls.some(([input]) => requestUrl(input).endsWith('/health'))).toBe(
-            false,
+        await vi.waitFor(() =>
+            expect(findTestButton(root, 'discover-another-contact').disabled).toBe(false),
         )
+        expect(root.querySelector('[data-testid="outreach-contact-list"]')).not.toBeNull()
+        expect(root.querySelector('[data-testid="outreach-manual-entry"]')).not.toBeNull()
+        expect(fetchMock).toHaveBeenCalledTimes(2)
         expect(FakeEventSource.instances).toHaveLength(0)
     })
 
