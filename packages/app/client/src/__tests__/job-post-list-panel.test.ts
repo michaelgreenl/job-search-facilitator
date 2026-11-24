@@ -75,7 +75,12 @@ describe('JobPostListPanel', () => {
                     emptyMessage: 'No posts',
                     error: 'Could not load posts',
                     pendingImports: [
-                        { taskId: 'import-task', active: true, permissionRequired: false },
+                        {
+                            taskId: 'import-task',
+                            active: true,
+                            paused: false,
+                            permissionRequired: false,
+                        },
                     ],
                 }),
         })

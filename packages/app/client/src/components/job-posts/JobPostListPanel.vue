@@ -107,12 +107,13 @@ const emit = defineEmits<{
                     as="button"
                     class="post-card"
                     :data-testid="`job-post-import-${item.taskId}`"
-                    :aria-busy="item.active || undefined"
+                    :aria-busy="(item.active && !item.paused) || undefined"
                     @click="emit('selectImport', item.taskId)"
                 >
                     <span class="component-label">Job post</span>
                     <span class="loading-post">
-                        <template v-if="item.active">
+                        <template v-if="item.paused">Import paused</template>
+                        <template v-else-if="item.active">
                             <LoadingSpinner />
                             Reviewing job post…
                         </template>

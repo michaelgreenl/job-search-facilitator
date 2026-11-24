@@ -59,6 +59,10 @@ const taskMessage = computed(() => {
         return 'Restoring Agent…'
     }
 
+    if (props.task?.paused) {
+        return 'Discovery paused'
+    }
+
     if (props.task?.status === 'running') {
         return 'Discovering contact…'
     }
@@ -100,7 +104,7 @@ function toggleMessaged() {
                   : undefined
         "
         :interactive="selectionLabel !== null"
-        :aria-busy="task?.active || messagedUpdating || undefined"
+        :aria-busy="(task?.active && !task.paused) || messagedUpdating || undefined"
     >
         <button
             v-if="selectionLabel"
@@ -120,7 +124,7 @@ function toggleMessaged() {
         <template v-if="task">
             <span class="eyebrow">Relevant contact</span>
             <span class="loading-contact">
-                <LoadingSpinner v-if="task.active" />
+                <LoadingSpinner v-if="task.active && !task.paused" />
                 {{ taskMessage }}
             </span>
             <span

@@ -38,6 +38,8 @@ export function makeAgentTaskState(
         alwaysAllowBrowserActions: false,
         permissionSubmitting: false,
         cancelling: false,
+        paused: false,
+        pauseSubmitting: false,
         starting: false,
         restoring: false,
         sessionUnavailable: false,

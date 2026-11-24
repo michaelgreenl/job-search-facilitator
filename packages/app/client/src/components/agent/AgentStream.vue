@@ -24,7 +24,11 @@ const events = computed(() => state.value?.events ?? noEvents)
 const connectionState = computed(() => state.value?.connectionState ?? 'idle')
 const pendingPermission = computed(() => state.value?.pendingPermission ?? null)
 const permissionSubmitting = computed(() => state.value?.permissionSubmitting ?? false)
-const isActive = computed(() => props.taskId !== null && agentStore.isTaskActive(props.taskId))
+const paused = computed(() => state.value?.paused ?? false)
+// A paused task shows no progress motion.
+const isActive = computed(
+    () => props.taskId !== null && agentStore.isTaskActive(props.taskId) && !paused.value,
+)
 const permissionNeedsAttention = computed(
     () => pendingPermission.value !== null && !state.value?.alwaysAllowBrowserActions,
 )
@@ -120,6 +124,7 @@ const scrollRevision = computed(() => [
     visiblePendingPermission.value?.id ?? null,
     props.issue,
     props.statusMessage,
+    paused.value,
 ])
 const progress = useTemplateRef<HTMLElement>('progress')
 const issueMessage = useTemplateRef<HTMLElement>('issueMessage')
@@ -305,6 +310,14 @@ function allowBrowserActionsForTask() {
                     role="status"
                 >
                     {{ props.statusMessage }}
+                </p>
+                <p
+                    v-if="paused"
+                    class="task-status"
+                    data-testid="agent-paused-status"
+                    role="status"
+                >
+                    Paused
                 </p>
             </div>
         </div>

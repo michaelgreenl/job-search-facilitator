@@ -24,6 +24,7 @@ interface ImportResultState {
 export interface JobPostImportItem {
     taskId: string
     active: boolean
+    paused: boolean
     permissionRequired: boolean
 }
 
@@ -97,6 +98,7 @@ export const useJobPostImportStore = defineStore('job-post-import', () => {
             return {
                 taskId: importTaskId,
                 active: isImportBusy(importTaskId),
+                paused: state?.paused === true,
                 permissionRequired:
                     state?.pendingPermission != null && !state.alwaysAllowBrowserActions,
             }

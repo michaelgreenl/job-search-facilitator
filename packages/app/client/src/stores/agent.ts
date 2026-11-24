@@ -23,7 +23,9 @@ import {
     connectAgentTask,
     fetchAgentHealth,
     fetchAgentTask,
+    pauseAgentTask,
     resolveAgentPermission,
+    resumeAgentTask,
     startAgentTask,
     toUserFacingAgentError,
     type AgentTaskConnection,
@@ -53,6 +55,10 @@ export interface AgentTaskState {
     alwaysAllowBrowserActions: boolean
     permissionSubmitting: boolean
     cancelling: boolean
+    /** The user paused the task. Its conversation stays open for a resume. */
+    paused: boolean
+    /** A pause or resume request waits for the bridge. */
+    pauseSubmitting: boolean
     starting: boolean
     restoring: boolean
     sessionUnavailable: boolean
@@ -68,6 +74,8 @@ const createTaskState = (taskId: string): AgentTaskState => ({
     alwaysAllowBrowserActions: false,
     permissionSubmitting: false,
     cancelling: false,
+    paused: false,
+    pauseSubmitting: false,
     starting: false,
     restoring: false,
     sessionUnavailable: false,
@@ -207,6 +215,7 @@ export const useAgentStore = defineStore('agent', () => {
             alwaysAllowBrowserActions: false,
             permissionSubmitting: false,
             cancelling: false,
+            paused: false,
             sessionUnavailable: false,
             error: null,
         })
@@ -284,6 +293,8 @@ export const useAgentStore = defineStore('agent', () => {
                         permissionSubmitting: false,
                         error: null,
                     })
+                } else if (event.type === 'paused' || event.type === 'resumed') {
+                    updateTaskState(taskId, { paused: event.type === 'paused' })
                 } else if (event.type === 'completed' && state.task !== null) {
                     finishTask({
                         id: state.task.id,
@@ -433,6 +444,7 @@ export const useAgentStore = defineStore('agent', () => {
                     events: [],
                     pendingPermission: null,
                     permissionSubmitting: false,
+                    paused: false,
                     error: null,
                 })
                 connect(taskId)
@@ -654,6 +666,45 @@ export const useAgentStore = defineStore('agent', () => {
         }
     }
 
+    /** Pauses a running task, or resumes a paused one. */
+    async function setTaskPaused(taskId: string, paused: boolean) {
+        const state = getTaskState(taskId)
+
+        if (
+            state?.task?.status !== 'running' ||
+            state.pauseSubmitting ||
+            state.cancelling ||
+            state.paused === paused
+        ) {
+            return
+        }
+
+        updateTaskState(taskId, { pauseSubmitting: true, error: null })
+
+        try {
+            const currentTask = await (paused ? pauseAgentTask : resumeAgentTask)(taskId)
+
+            assertTaskIdentity(currentTask, taskId)
+
+            if (getTaskState(taskId)?.task?.status === 'running') {
+                updateTaskState(taskId, { task: currentTask, paused })
+            }
+        } catch (requestError) {
+            // A conflict means the task changed first. Its event stream reports the new state.
+            if (!(requestError instanceof AgentBridgeRequestError && requestError.status === 409)) {
+                updateTaskState(taskId, {
+                    error:
+                        requestError instanceof Error
+                            ? requestError.message
+                            : `Could not ${paused ? 'pause' : 'resume'} Agent task`,
+                })
+                throw requestError
+            }
+        } finally {
+            updateTaskState(taskId, { pauseSubmitting: false })
+        }
+    }
+
     return {
         sessions,
         taskStates,
@@ -671,5 +722,6 @@ export const useAgentStore = defineStore('agent', () => {
         resolvePermission,
         allowBrowserActionsForTask,
         cancelTask,
+        setTaskPaused,
     }
 })

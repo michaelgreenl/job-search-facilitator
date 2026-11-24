@@ -80,6 +80,30 @@ describe('agent store', () => {
         vi.stubGlobal('crypto', { randomUUID: () => startedTask.id })
     })
 
+    it('pauses a running task through the bridge and follows a resume from its event stream', async () => {
+        vi.mocked(fetch)
+            .mockResolvedValueOnce(jsonResponse({ status: 'healthy', capabilities: ['chrome'] }))
+            .mockResolvedValueOnce(jsonResponse(startedTask, 202))
+            .mockResolvedValueOnce(jsonResponse(startedTask, 202))
+        const store = useAgentStore()
+        await store.startTask(taskInput, importOwner).started
+
+        await store.setTaskPaused(startedTask.id, true)
+
+        expect(fetch).toHaveBeenLastCalledWith(
+            `http://127.0.0.1:3001/tasks/${startedTask.id}/pause`,
+            { method: 'POST' },
+        )
+        expect(store.getTaskState(startedTask.id)?.paused).toBe(true)
+
+        FakeEventSource.forTask(startedTask.id)!.message({
+            type: 'resumed',
+            createdAt: '2026-07-18T12:00:00.000Z',
+        } satisfies AgentTaskEvent)
+
+        expect(store.getTaskState(startedTask.id)?.paused).toBe(false)
+    })
+
     it('keeps active import and outreach tasks independently connected and addressable', async () => {
         const cancelledImportTask: AgentTask = { ...startedTask, status: 'cancelled' }
         const importActivity = {
@@ -551,6 +575,8 @@ describe('agent store', () => {
             alwaysAllowBrowserActions: false,
             permissionSubmitting: false,
             cancelling: false,
+            paused: false,
+            pauseSubmitting: false,
             starting: false,
             restoring: false,
             sessionUnavailable: false,

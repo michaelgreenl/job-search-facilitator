@@ -157,12 +157,16 @@ export async function fetchAgentTask(taskId: string) {
     return parseJsonResponse(response, parseAgentTask, `Agent ${path}`)
 }
 
-export async function cancelAgentTask(taskId: string) {
-    const path = `/tasks/${encodeURIComponent(taskId)}/cancel`
+async function changeAgentTask(taskId: string, change: 'cancel' | 'pause' | 'resume') {
+    const path = `/tasks/${encodeURIComponent(taskId)}/${change}`
     const response = await requestAgentBridge(path, { method: 'POST' })
 
     return parseJsonResponse(response, parseAgentTask, `Agent ${path}`)
 }
+
+export const cancelAgentTask = (taskId: string) => changeAgentTask(taskId, 'cancel')
+export const pauseAgentTask = (taskId: string) => changeAgentTask(taskId, 'pause')
+export const resumeAgentTask = (taskId: string) => changeAgentTask(taskId, 'resume')
 
 export async function resolveAgentPermission(
     taskId: string,

@@ -102,6 +102,7 @@ type OutreachAgentSession = Extract<AgentSession, { kind: 'outreach-contact' | '
 export interface OutreachTaskItem {
     taskId: string
     active: boolean
+    paused: boolean
     permissionRequired: boolean
     status: AgentTask['status'] | 'starting' | 'restoring' | 'unavailable'
 }
@@ -208,6 +209,7 @@ export const useOutreachStore = defineStore('outreach', () => {
                           active:
                               agentStore.isTaskActive(session.taskId) ||
                               resultState?.saving === true,
+                          paused: state?.paused === true,
                           permissionRequired: state?.pendingPermission != null,
                           status,
                       }

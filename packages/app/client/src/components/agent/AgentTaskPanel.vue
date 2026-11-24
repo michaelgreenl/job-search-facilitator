@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BasePanel from '@/components/base/BasePanel.vue'
 import { useAgentStore } from '@/stores/agent'
@@ -36,6 +36,26 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const agentStore = useAgentStore()
+const taskState = computed(() =>
+    props.taskId === null ? null : agentStore.getTaskState(props.taskId),
+)
+const paused = computed(() => taskState.value?.paused ?? false)
+const pauseSubmitting = computed(() => taskState.value?.pauseSubmitting ?? false)
+const pauseLabel = computed(() => {
+    if (pauseSubmitting.value) {
+        return paused.value ? 'Resuming…' : 'Pausing…'
+    }
+
+    return paused.value ? 'Resume' : 'Pause'
+})
+
+function togglePause() {
+    if (props.taskId !== null) {
+        // A failed request keeps its error on the task, where the stream shows it.
+        void agentStore.setTaskPaused(props.taskId, !paused.value).catch(() => undefined)
+    }
+}
+
 watch(
     () => props.active,
     (active, wasActive) => {
@@ -72,16 +92,26 @@ const emit = defineEmits<{
             />
 
             <div v-if="props.running || props.retryAvailable" class="task-actions">
-                <BaseButton
-                    v-if="props.running"
-                    class="task-action"
-                    :data-testid="props.cancelTestId"
-                    preset="text"
-                    :disabled="props.cancelling"
-                    @click="emit('cancel')"
-                >
-                    {{ props.cancelling ? 'Cancelling…' : 'Cancel' }}
-                </BaseButton>
+                <template v-if="props.running">
+                    <BaseButton
+                        class="task-action"
+                        :data-testid="props.cancelTestId"
+                        preset="text"
+                        :disabled="props.cancelling"
+                        @click="emit('cancel')"
+                    >
+                        {{ props.cancelling ? 'Cancelling…' : 'Cancel' }}
+                    </BaseButton>
+                    <BaseButton
+                        class="task-action"
+                        data-testid="agent-task-pause"
+                        preset="text"
+                        :disabled="pauseSubmitting || props.cancelling"
+                        @click="togglePause"
+                    >
+                        {{ pauseLabel }}
+                    </BaseButton>
+                </template>
                 <BaseButton
                     v-else-if="props.retryAvailable"
                     class="task-action"
@@ -113,7 +143,7 @@ const emit = defineEmits<{
 .task-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: $space-2;
+    gap: $space-2 $space-4;
 }
 
 .task-action {
