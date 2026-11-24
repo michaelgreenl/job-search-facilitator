@@ -32,6 +32,7 @@ const createFakeProcess = ({
     const stderr = new PassThrough()
     const requests: Array<Record<string, unknown>> = []
     let input = ''
+    let turns = 0
 
     const respond = (message: Record<string, unknown>) => {
         stdout.write(`${JSON.stringify(message)}\n`)
@@ -107,8 +108,12 @@ const createFakeProcess = ({
                         result: { thread: { id: 'thread-id' }, instructionSources },
                     })
                 } else if (request.method === 'turn/start') {
+                    turns += 1
                     const messages: Array<Record<string, unknown>> = [
-                        { id: request.id, result: { turn: { id: 'turn-id' } } },
+                        {
+                            id: request.id,
+                            result: { turn: { id: turns === 1 ? 'turn-id' : `turn-id-${turns}` } },
+                        },
                     ]
 
                     if (completeTaskImmediately) {
@@ -661,6 +666,88 @@ describe('Codex runtime', () => {
                 params: { threadId: 'thread-id', turnId: 'turn-id' },
             }),
         )
+
+        runtime.close()
+    })
+
+    const startPausedTask = async () => {
+        const fake = createFakeProcess()
+        const runtime = new CodexRuntime('codex', '/workspace', {
+            spawnProcess: () => fake.process,
+        })
+        const manager = new AgentTaskManager(runtime)
+
+        await runtime.start()
+        const task = await manager.start({
+            prompt: 'Find contacts',
+            outputSchema: { type: 'object' },
+            capabilities: ['chrome'],
+        })
+        const pause = manager.pause(task.id)
+        await expect
+            .poll(() => fake.requests.some(({ method }) => method === 'turn/interrupt'))
+            .toBe(true)
+        fake.respond({
+            method: 'turn/completed',
+            params: {
+                threadId: task.threadId,
+                turn: { id: task.turnId, status: 'interrupted' },
+            },
+        })
+        await pause
+
+        return { fake, manager, runtime, task }
+    }
+    const tabCleanups = (fake: ReturnType<typeof createFakeProcess>) =>
+        fake.requests.filter(
+            ({ method, params }) =>
+                method === 'mcpServer/tool/call' &&
+                (params as { tool: string }).tool === 'turn_ended',
+        )
+
+    it('pauses a turn with its browser tabs open, then continues the conversation', async () => {
+        const { fake, manager, runtime, task } = await startPausedTask()
+
+        expect(manager.get(task.id)).toMatchObject({ status: 'running' })
+        expect(tabCleanups(fake)).toHaveLength(0)
+
+        const resumed = await manager.resume(task.id)
+
+        expect(fake.requests.filter(({ method }) => method === 'turn/start').at(-1)).toMatchObject({
+            params: { threadId: task.threadId, outputSchema: { type: 'object' } },
+        })
+
+        fake.respond({
+            method: 'item/completed',
+            params: {
+                threadId: task.threadId,
+                turnId: resumed!.task.turnId,
+                item: { type: 'agentMessage', phase: 'final_answer', text: '{"contacts":[]}' },
+            },
+        })
+        fake.respond({
+            method: 'turn/completed',
+            params: {
+                threadId: task.threadId,
+                turn: { id: resumed!.task.turnId, status: 'completed' },
+            },
+        })
+
+        await expect
+            .poll(() => manager.get(task.id))
+            .toMatchObject({ status: 'completed', output: { contacts: [] } })
+
+        runtime.close()
+    })
+
+    it('stops a paused task with one interrupt and closes its browser tabs', async () => {
+        const { fake, manager, runtime, task } = await startPausedTask()
+
+        await manager.cancel(task.id)
+
+        expect(manager.get(task.id)).toMatchObject({ status: 'cancelled' })
+        expect(fake.requests.filter(({ method }) => method === 'turn/interrupt')).toHaveLength(1)
+        expect(tabCleanups(fake)).toHaveLength(1)
 
         runtime.close()
     })

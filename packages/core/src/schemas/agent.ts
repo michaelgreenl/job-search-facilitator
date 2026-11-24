@@ -90,6 +90,10 @@ const agentTaskEventSchema: z.ZodType<AgentTaskEvent> = z.discriminatedUnion('ty
         type: z.literal('cancelled'),
         createdAt: isoDateTimeSchema,
     }),
+    z.looseObject({
+        type: z.enum(['paused', 'resumed']),
+        createdAt: isoDateTimeSchema,
+    }),
 ])
 
 const agentHealthSchema: z.ZodType<AgentHealthResponse> = z.looseObject({

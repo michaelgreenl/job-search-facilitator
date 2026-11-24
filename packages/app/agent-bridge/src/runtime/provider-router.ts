@@ -83,8 +83,23 @@ export class ProviderRouter implements AgentRuntime {
     }
 
     interruptTask(threadId: string, turnId: string): Promise<void> {
-        const provider = this.threads.get(threadId)?.provider ?? this.selected()
-        return this.providers[provider].interruptTask(threadId, turnId)
+        return this.providerOf(threadId).interruptTask(threadId, turnId)
+    }
+
+    pauseTask(threadId: string, turnId: string): Promise<void> {
+        return this.providerOf(threadId).pauseTask(threadId, turnId)
+    }
+
+    async resumeTask(threadId: string, input: StartAgentTaskInput): Promise<StartedAgentTask> {
+        const resumed = await this.providerOf(threadId).resumeTask(threadId, input)
+        const thread = this.threads.get(threadId)
+        if (thread !== undefined) thread.turnId = resumed.turnId
+
+        return resumed
+    }
+
+    private providerOf(threadId: string): AgentProviderRuntime {
+        return this.providers[this.threads.get(threadId)?.provider ?? this.selected()]
     }
 
     resolvePermission(permissionId: string, decision: AgentPermissionDecision): boolean {

@@ -12,12 +12,13 @@ import type {
 } from '@job-search-facilitator/core'
 import { z } from 'zod'
 import { loadResumeContext } from '../../resume-context.ts'
-import type {
-    AgentProviderRuntime,
-    AgentRuntimeEvent,
-    AgentRuntimeHealth,
-    AgentRuntimePermission,
-    StartedAgentTask,
+import {
+    resumePrompt,
+    type AgentProviderRuntime,
+    type AgentRuntimeEvent,
+    type AgentRuntimeHealth,
+    type AgentRuntimePermission,
+    type StartedAgentTask,
 } from '../agent-runtime.ts'
 import { AppServerConnection, type AppServerConnectionOptions } from './app-server-connection.ts'
 import { readBrowserConfig } from './isolated-home.ts'
@@ -61,6 +62,10 @@ const stringValue = (value: unknown): string | null =>
     typeof value === 'string' && value.length > 0 ? value : null
 
 const rpcIdKey = (id: RpcId) => `${typeof id}:${id}`
+
+/** The final message of an import names its captured description, so it has its own schema. */
+const turnOutputSchema = (input: StartAgentTaskInput) =>
+    input.captureJobDescription ? createJobPostImportAgentOutputSchema() : input.outputSchema
 
 export async function closeTaskTabs(
     connection: AppServerConnection,
@@ -126,6 +131,8 @@ export class CodexRuntime implements AgentProviderRuntime {
     private readonly capabilityRoots = new Map<AgentCapability, string>()
     private readonly browserThreads = new Map<string, string | null>()
     private readonly browserCleanups = new Map<string, Promise<void>>()
+    /** Paused conversations. The value is called when the turn that the pause stops has ended. */
+    private readonly pausedThreads = new Map<string, (() => void) | null>()
     private readonly jobDescriptionCaptures = new Map<
         string,
         { turnId: string; captures: Map<string, CapturedJobDescription> }
@@ -387,9 +394,7 @@ export class CodexRuntime implements AgentProviderRuntime {
                           ]
                         : []),
                 ],
-                outputSchema: input.captureJobDescription
-                    ? createJobPostImportAgentOutputSchema()
-                    : input.outputSchema,
+                outputSchema: turnOutputSchema(input),
                 effort: reasoningEffort,
                 summary: 'none',
             },
@@ -407,10 +412,58 @@ export class CodexRuntime implements AgentProviderRuntime {
 
     async interruptTask(threadId: string, turnId: string): Promise<void> {
         this.assertReady()
-        await this.connection.request('turn/interrupt', { threadId, turnId }, emptyResponseSchema)
+        // The turn of a paused conversation has stopped already.
+        if (!this.pausedThreads.delete(threadId)) {
+            await this.connection.request(
+                'turn/interrupt',
+                { threadId, turnId },
+                emptyResponseSchema,
+            )
+        }
         await this.cleanupBrowserTabs(threadId, turnId)
         this.jobDescriptionCaptures.delete(threadId)
         this.assertReady()
+    }
+
+    async pauseTask(threadId: string, turnId: string): Promise<void> {
+        this.assertReady()
+        const stopped = new Promise<void>((resolve) => this.pausedThreads.set(threadId, resolve))
+
+        try {
+            await this.connection.request(
+                'turn/interrupt',
+                { threadId, turnId },
+                emptyResponseSchema,
+            )
+        } catch (error) {
+            this.pausedThreads.delete(threadId)
+            throw error
+        }
+
+        await stopped
+        this.assertReady()
+    }
+
+    async resumeTask(threadId: string, input: StartAgentTaskInput): Promise<StartedAgentTask> {
+        this.assertReady()
+        // The model, effort, and tools of the first turn stay with the conversation.
+        const { turn } = await this.connection.request(
+            'turn/start',
+            {
+                threadId,
+                input: [{ type: 'text', text: resumePrompt, text_elements: [] }],
+                outputSchema: turnOutputSchema(input),
+            },
+            turnStartResponseSchema,
+        )
+        this.assertReady()
+
+        this.pausedThreads.delete(threadId)
+        if (this.browserThreads.has(threadId)) this.browserThreads.set(threadId, turn.id)
+        const descriptionCapture = this.jobDescriptionCaptures.get(threadId)
+        if (descriptionCapture !== undefined) descriptionCapture.turnId = turn.id
+
+        return { threadId, turnId: turn.id }
     }
 
     private cleanupBrowserTabs(threadId: string, turnId: string): Promise<void> {
@@ -753,6 +806,16 @@ export class CodexRuntime implements AgentProviderRuntime {
                 error: notification.turn.error?.message ?? null,
             } satisfies AgentRuntimeEvent
             this.queueEvent(event)
+
+            const paused = this.pausedThreads.get(notification.threadId)
+            paused?.()
+            // A paused conversation keeps its captures and browser tabs for the resume.
+            if (paused !== undefined && notification.turn.status === 'interrupted') {
+                this.pausedThreads.set(notification.threadId, null)
+                return
+            }
+
+            this.pausedThreads.delete(notification.threadId)
             this.jobDescriptionCaptures.delete(notification.threadId)
             void this.cleanupBrowserTabs(notification.threadId, notification.turn.id)
         }
@@ -849,6 +912,8 @@ export class CodexRuntime implements AgentProviderRuntime {
         this.runtimeError = error
         this.capabilityRoots.clear()
         this.jobDescriptionCaptures.clear()
+        for (const paused of this.pausedThreads.values()) paused?.()
+        this.pausedThreads.clear()
     }
 
     private assertReady(): void {

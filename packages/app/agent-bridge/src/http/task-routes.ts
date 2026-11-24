@@ -120,34 +120,66 @@ export const createTaskRouter = (taskManager: AgentTaskManager) => {
         response.json(task)
     })
 
-    router.post('/tasks/:id/cancel', async (request, response) => {
-        const params = taskIdParamsSchema.safeParse(request.params)
+    /** Handles a request that changes the state of one task: cancel, pause, or resume. */
+    const changeTask =
+        (
+            change: (id: string) => ReturnType<AgentTaskManager['cancel']>,
+            conflict: string,
+            failure: string,
+        ) =>
+        async (request: express.Request, response: express.Response) => {
+            const params = taskIdParamsSchema.safeParse(request.params)
 
-        if (!params.success) {
-            response.status(BAD_REQUEST).json({ error: 'Invalid request' })
-            return
-        }
-
-        try {
-            const result = await taskManager.cancel(params.data.id)
-
-            if (result === null) {
-                response.status(NOT_FOUND).json(taskNotFound)
+            if (!params.success) {
+                response.status(BAD_REQUEST).json({ error: 'Invalid request' })
                 return
             }
 
-            if (!result.accepted) {
-                response.status(CONFLICT).json({ error: 'Agent task is not running' })
-                return
-            }
+            try {
+                const result = await change(params.data.id)
 
-            response.status(ACCEPTED).json(result.task)
-        } catch (error) {
-            response.status(SERVER_ERROR).json({
-                error: error instanceof Error ? error.message : 'Could not cancel Agent task',
-            })
+                if (result === null) {
+                    response.status(NOT_FOUND).json(taskNotFound)
+                    return
+                }
+
+                if (!result.accepted) {
+                    response.status(CONFLICT).json({ error: conflict })
+                    return
+                }
+
+                response.status(ACCEPTED).json(result.task)
+            } catch (error) {
+                response.status(SERVER_ERROR).json({
+                    error: error instanceof Error ? error.message : failure,
+                })
+            }
         }
-    })
+
+    router.post(
+        '/tasks/:id/cancel',
+        changeTask(
+            (id) => taskManager.cancel(id),
+            'Agent task is not running',
+            'Could not cancel Agent task',
+        ),
+    )
+    router.post(
+        '/tasks/:id/pause',
+        changeTask(
+            (id) => taskManager.pause(id),
+            'Agent task is not running',
+            'Could not pause Agent task',
+        ),
+    )
+    router.post(
+        '/tasks/:id/resume',
+        changeTask(
+            (id) => taskManager.resume(id),
+            'Agent task is not paused',
+            'Could not resume Agent task',
+        ),
+    )
 
     router.post('/tasks/:id/permissions/:permissionId', (request, response) => {
         const params = taskPermissionParamsSchema.safeParse(request.params)

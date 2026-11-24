@@ -24,7 +24,7 @@ Browser tasks receive Chrome's required instructions. Draft requests receive no 
 
 Failed task state is excluded from refresh restoration. A retry after malformed output starts a new task with the original request context.
 
-The bridge requests Chrome's native tab cleanup after browser turns and cancellation. Cleanup targets that task's browser session. Existing user tabs remain open. A runtime crash can prevent cleanup.
+The bridge requests Chrome's native tab cleanup after browser turns and cancellation. A paused task keeps its tabs until it completes or is cancelled. Cleanup targets that task's browser session. Existing user tabs remain open. A runtime crash can prevent cleanup.
 
 ## Scheduled job search
 
@@ -47,6 +47,8 @@ The scheduled desktop task must launch this command and report its result. Its o
 - `POST /tasks` starts a structured task.
 - `GET /tasks/:id` returns its current state.
 - `POST /tasks/:id/cancel` interrupts a running task.
+- `POST /tasks/:id/pause` stops the current turn of a running task and keeps its conversation open.
+- `POST /tasks/:id/resume` continues a paused task with a new turn in the same conversation.
 - `GET /tasks/:id/events` streams user-safe progress with server-sent events.
 
 Task events and output are held in memory for the life of the bridge process. Durable workflow state belongs in the Docker API. The bridge is intentionally bound to loopback and starts Agent tasks with a read-only sandbox and no approval escalation.

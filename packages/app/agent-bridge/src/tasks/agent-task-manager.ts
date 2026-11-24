@@ -26,8 +26,12 @@ interface StoredTask {
     turnId: string
     output: JsonObject | null
     error: string | null
-    capabilities: StartAgentTaskInput['capabilities']
+    input: StartAgentTaskInput
     cancellation: Promise<void> | null
+    /** The turn is stopped, or is stopping, for a pause. */
+    paused: boolean
+    /** A pause or resume request that the runtime has not finished. */
+    transition: Promise<unknown> | null
     events: AgentTaskStreamEvent[]
     listeners: Set<(event: AgentTaskStreamEvent) => void>
     finalMessages: string[]
@@ -123,8 +127,10 @@ export class AgentTaskManager {
             turnId,
             output: null,
             error: null,
-            capabilities: input.capabilities,
+            input,
             cancellation: null,
+            paused: false,
+            transition: null,
             events: [],
             listeners: new Set(),
             finalMessages: [],
@@ -157,6 +163,11 @@ export class AgentTaskManager {
             return null
         }
 
+        // A cancel acts on the state that a pause or resume in progress leaves.
+        if (task.transition !== null) {
+            await task.transition.catch(() => undefined)
+        }
+
         if (task.status !== 'running') {
             return { accepted: false, task: publicTask(task) }
         }
@@ -179,6 +190,82 @@ export class AgentTaskManager {
         }
 
         return { accepted: true, task: publicTask(task) }
+    }
+
+    /** Stops the turn of a running task and keeps its conversation for `resume`. */
+    async pause(id: string): Promise<{ accepted: boolean; task: AgentTask } | null> {
+        const task = this.tasks.get(id)
+
+        if (task === undefined) {
+            return null
+        }
+
+        if (
+            task.status !== 'running' ||
+            task.paused ||
+            task.transition !== null ||
+            task.cancellation !== null
+        ) {
+            return { accepted: false, task: publicTask(task) }
+        }
+
+        // Set first, because the runtime reports the stopped turn as interrupted.
+        task.paused = true
+        this.clearInactivityTimeout(task)
+
+        try {
+            await this.transition(task, this.runtime.pauseTask(task.threadId, task.turnId))
+        } catch (error) {
+            task.paused = false
+
+            if (task.status === 'running') {
+                this.armInactivityTimeout(task)
+                throw error
+            }
+        }
+
+        // The turn can finish while the pause is in progress.
+        if (task.status !== 'running') {
+            return { accepted: false, task: publicTask(task) }
+        }
+
+        this.emit(task, { type: 'paused', createdAt: new Date().toISOString() })
+        return { accepted: true, task: publicTask(task) }
+    }
+
+    /** Continues a paused task with a new turn in the same conversation. */
+    async resume(id: string): Promise<{ accepted: boolean; task: AgentTask } | null> {
+        const task = this.tasks.get(id)
+
+        if (task === undefined) {
+            return null
+        }
+
+        if (task.status !== 'running' || !task.paused || task.transition !== null) {
+            return { accepted: false, task: publicTask(task) }
+        }
+
+        const { turnId } = await this.transition(
+            task,
+            this.runtime.resumeTask(task.threadId, task.input),
+        )
+
+        task.turnId = turnId
+        task.paused = false
+        this.emit(task, { type: 'resumed', createdAt: new Date().toISOString() })
+        this.armInactivityTimeout(task)
+
+        return { accepted: true, task: publicTask(task) }
+    }
+
+    private async transition<T>(task: StoredTask, request: Promise<T>): Promise<T> {
+        task.transition = request
+
+        try {
+            return await request
+        } finally {
+            task.transition = null
+        }
     }
 
     resolvePermission(
@@ -270,7 +357,9 @@ export class AgentTaskManager {
         if (event.type === 'activity') {
             const message = {
                 'web-search': 'Searching the web',
-                'tool-use': task.capabilities.includes('chrome') ? 'Using Chrome' : 'Using a tool',
+                'tool-use': task.input.capabilities.includes('chrome')
+                    ? 'Using Chrome'
+                    : 'Using a tool',
                 'local-read': 'Reading local context',
                 delegation: 'Delegating part of the task',
                 'plan-update': 'Plan updated',
@@ -305,7 +394,7 @@ export class AgentTaskManager {
         if (
             task === undefined ||
             task.pendingPermission !== null ||
-            !task.capabilities.includes('chrome')
+            !task.input.capabilities.includes('chrome')
         ) {
             this.runtime.resolvePermission(permission.id, 'decline')
             return
@@ -326,7 +415,8 @@ export class AgentTaskManager {
         error: string | null,
     ): void {
         if (status === 'interrupted') {
-            this.markCancelled(task)
+            // A paused task stays open. Its interrupted turn is the pause.
+            if (!task.paused) this.markCancelled(task)
             return
         }
 
@@ -398,7 +488,7 @@ export class AgentTaskManager {
     private armInactivityTimeout(task: StoredTask): void {
         this.clearInactivityTimeout(task)
 
-        if (task.status !== 'running' || task.pendingPermission !== null) {
+        if (task.status !== 'running' || task.pendingPermission !== null || task.paused) {
             return
         }
 

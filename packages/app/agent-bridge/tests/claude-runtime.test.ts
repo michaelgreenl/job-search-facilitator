@@ -1,4 +1,4 @@
-import type { Options, Query } from '@anthropic-ai/claude-agent-sdk'
+import type { Options, Query, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk'
 import type { AgentTaskEvent, StartAgentTaskInput } from '@job-search-facilitator/core'
 import { describe, expect, it } from 'vitest'
 import { ClaudeRuntime } from '../src/runtime/claude/claude-runtime.ts'
@@ -28,14 +28,32 @@ const driveConnector = { type: 'claudeai-proxy', url: 'https://drive.example.com
 
 /** Stands in for the Claude process. Each query gets a stream the test writes to. */
 const createFakeClaude = (account: Record<string, string> = { email: 'user@example.com' }) => {
-    const queries: Array<{ options: Options; send: (message: unknown) => void }> = []
-    const query = ({ options = {} }: { options?: Options }) => {
+    const queries: Array<{
+        options: Options
+        prompts: unknown[]
+        send: (message: unknown) => void
+    }> = []
+    const query = ({
+        prompt,
+        options = {},
+    }: {
+        prompt: string | AsyncIterable<SDKUserMessage>
+        options?: Options
+    }) => {
         const messages: unknown[] = []
+        const prompts: unknown[] = []
         let closed = false
         let wake = () => {}
         const send = (message: unknown) => {
             messages.push(message)
             wake()
+        }
+        // A conversation with a message stream stays open after a result.
+        const open = typeof prompt !== 'string'
+        if (open) {
+            void (async () => {
+                for await (const message of prompt) prompts.push(message.message.content)
+            })()
         }
         options.abortController?.signal.addEventListener('abort', () => {
             closed = true
@@ -46,7 +64,7 @@ const createFakeClaude = (account: Record<string, string> = { email: 'user@examp
                 if (messages.length > 0) {
                     const message = messages.shift()
                     yield message
-                    if ((message as { type: string }).type === 'result') return
+                    if (!open && (message as { type: string }).type === 'result') return
                 } else if (closed) {
                     return
                 } else {
@@ -54,7 +72,7 @@ const createFakeClaude = (account: Record<string, string> = { email: 'user@examp
                 }
             }
         })()
-        queries.push({ options, send })
+        queries.push({ options, prompts, send })
         // The tab cleanup is its own short conversation.
         if (options.forkSession) send(success(undefined))
 
@@ -79,6 +97,15 @@ const createFakeClaude = (account: Record<string, string> = { email: 'user@examp
                         config: driveConnector,
                     },
                 ]),
+            interrupt: () => {
+                send({
+                    type: 'result',
+                    subtype: 'error_during_execution',
+                    is_error: true,
+                    errors: [],
+                })
+                return Promise.resolve()
+            },
             close: () => {},
         }) as unknown as Query
     }
@@ -174,6 +201,37 @@ describe('Claude runtime', () => {
     it('stops a running task and closes its browser tabs', async () => {
         const { claude, manager, task } = await startRuntime()
 
+        await manager.cancel(task.id)
+
+        expect(manager.get(task.id)).toMatchObject({ status: 'cancelled' })
+        expect(claude.queries[2]!.options).toMatchObject({
+            resume: task.threadId,
+            forkSession: true,
+        })
+    })
+
+    it('pauses a task, then continues it in the same conversation', async () => {
+        const { claude, manager, run, task } = await startRuntime()
+
+        await manager.pause(task.id)
+
+        expect(manager.get(task.id)).toMatchObject({ status: 'running' })
+
+        await manager.resume(task.id)
+        await expect.poll(() => run.prompts).toHaveLength(2)
+        run.send(success({ open: true }))
+
+        await expect
+            .poll(() => manager.get(task.id))
+            .toMatchObject({ status: 'completed', output: { open: true } })
+        // No tab cleanup and no second conversation started.
+        expect(claude.queries).toHaveLength(2)
+    })
+
+    it('stops a paused task and closes its browser tabs', async () => {
+        const { claude, manager, task } = await startRuntime()
+
+        await manager.pause(task.id)
         await manager.cancel(task.id)
 
         expect(manager.get(task.id)).toMatchObject({ status: 'cancelled' })

@@ -24,11 +24,12 @@ import type {
     StartAgentTaskInput,
 } from '@job-search-facilitator/core'
 import { loadResumeContext } from '../../resume-context.ts'
-import type {
-    AgentProviderRuntime,
-    AgentRuntimeEvent,
-    AgentRuntimeHealth,
-    StartedAgentTask,
+import {
+    resumePrompt,
+    type AgentProviderRuntime,
+    type AgentRuntimeEvent,
+    type AgentRuntimeHealth,
+    type StartedAgentTask,
 } from '../agent-runtime.ts'
 import {
     completeJobPostImport,
@@ -56,9 +57,16 @@ interface Session {
     captures: Map<string, CapturedJobDescription> | null
     pages: Map<string, PageText>
     done: Promise<void>
+    /** Sends the next user message to the open conversation. Null closes the conversation. */
+    send: (text: string | null) => void
+    /** Stops the current turn and keeps the conversation open. */
+    interrupt: () => Promise<unknown>
+    /** Set while a pause stops the turn. Called when the turn has stopped. */
+    paused: (() => void) | null
 }
 
 interface PendingPermission {
+    threadId: string
     decision: AgentPermissionDecision | null
     resolve: (decision: AgentPermissionDecision) => void
 }
@@ -308,26 +316,65 @@ export class ClaudeRuntime implements AgentProviderRuntime {
 
         const turnId = randomUUID()
         const { model, reasoningEffort } = this.selection()
+        const abort = new AbortController()
+        // The conversation stays open for more messages, so that a pause can continue it.
+        const messages: Array<string | null> = [input.prompt]
+        let wake = () => {}
+        const send = (text: string | null) => {
+            messages.push(text)
+            wake()
+        }
+        abort.signal.addEventListener('abort', () => send(null))
+        const prompt: AsyncIterable<SDKUserMessage> = {
+            [Symbol.asyncIterator]: () => ({
+                next: async () => {
+                    while (messages.length === 0) {
+                        await new Promise<void>((resolve) => (wake = resolve))
+                    }
+                    const content = messages[0]!
+                    if (content === null) return { done: true, value: undefined }
+                    messages.shift()
+
+                    return {
+                        done: false,
+                        value: {
+                            type: 'user',
+                            message: { role: 'user', content },
+                            parent_tool_use_id: null,
+                            session_id: threadId,
+                        },
+                    }
+                },
+            }),
+        }
         const session: Session = {
             turnId,
-            abort: new AbortController(),
+            abort,
             chrome,
             permissions: Promise.resolve(),
             captures: input.captureJobDescription ? new Map() : null,
             pages: new Map(),
             done: Promise.resolve(),
+            send,
+            interrupt: () => Promise.resolve(),
+            paused: null,
         }
         const report = tool(
             'report_progress',
             'Show the current work step to the user. Report each distinct check, including checks within the same browser session. Select the closest allowed message before beginning that check. Do not repeat a message for each tool call.',
             progressMessageSchema.shape,
             ({ message }) => {
-                this.queueEvent({ type: 'commentary', threadId, turnId, text: message })
+                this.queueEvent({
+                    type: 'commentary',
+                    threadId,
+                    turnId: session.turnId,
+                    text: message,
+                })
                 return Promise.resolve({ content: [] })
             },
         )
         const stream = this.query({
-            prompt: input.prompt,
+            prompt,
             options: {
                 ...this.baseOptions(chrome),
                 ...(input.threadId === undefined ? { sessionId: threadId } : { resume: threadId }),
@@ -381,6 +428,7 @@ export class ClaudeRuntime implements AgentProviderRuntime {
             },
         })
 
+        session.interrupt = () => stream.interrupt()
         this.sessions.set(threadId, session)
         session.done = this.consume(threadId, session, stream)
 
@@ -394,6 +442,31 @@ export class ClaudeRuntime implements AgentProviderRuntime {
         session.abort.abort()
         await session.done
         await this.tabCleanups.get(threadId)
+    }
+
+    async pauseTask(threadId: string, turnId: string): Promise<void> {
+        const session = this.sessions.get(threadId)
+        if (session?.turnId !== turnId) throw new Error('Agent task is not running')
+
+        const stopped = new Promise<void>((resolve) => (session.paused = resolve))
+        await session.interrupt()
+        await stopped
+        // A permission request that still waits for the user ended with the turn.
+        for (const pending of this.pendingPermissions.values()) {
+            if (pending.threadId === threadId) pending.resolve('decline')
+        }
+    }
+
+    resumeTask(threadId: string): Promise<StartedAgentTask> {
+        const session = this.sessions.get(threadId)
+        if (session === undefined) {
+            return Promise.reject(new Error('Agent task is not running'))
+        }
+
+        session.turnId = randomUUID()
+        session.send(resumePrompt)
+
+        return Promise.resolve({ threadId, turnId: session.turnId })
     }
 
     resolvePermission(permissionId: string, decision: AgentPermissionDecision): boolean {
@@ -465,7 +538,7 @@ export class ClaudeRuntime implements AgentProviderRuntime {
 
             const id = randomUUID()
             const decision = await new Promise<AgentPermissionDecision>((resolve) => {
-                this.pendingPermissions.set(id, { decision: null, resolve })
+                this.pendingPermissions.set(id, { threadId, decision: null, resolve })
                 signal.addEventListener('abort', () => resolve('decline'), { once: true })
                 session.abort.signal.addEventListener('abort', () => resolve('decline'), {
                     once: true,
@@ -562,12 +635,13 @@ export class ClaudeRuntime implements AgentProviderRuntime {
         session: Session,
         stream: AsyncIterable<SDKMessage>,
     ): Promise<void> {
-        const { turnId } = session
         let completed = false
         let error = 'Agent task ended without a result'
 
         try {
             for await (const message of stream) {
+                const { turnId } = session
+
                 if (message.type === 'assistant') {
                     for (const block of message.message.content) {
                         if (block.type === 'tool_use')
@@ -576,11 +650,7 @@ export class ClaudeRuntime implements AgentProviderRuntime {
                 } else if (message.type === 'system' && message.subtype === 'api_retry') {
                     this.queueEvent({ type: 'retrying', threadId, turnId, text: 'Retrying' })
                 } else if (message.type === 'result') {
-                    if (message.subtype !== 'success') {
-                        error = message.errors.join(' ') || 'Agent task did not complete'
-                    } else if (message.is_error) {
-                        error = message.result || 'Agent task did not complete'
-                    } else {
+                    if (message.subtype === 'success' && !message.is_error) {
                         completed = true
                         this.queueEvent({
                             type: 'final-message',
@@ -592,15 +662,29 @@ export class ClaudeRuntime implements AgentProviderRuntime {
                                 message.result,
                             ),
                         })
+                    } else if (session.paused !== null) {
+                        // The pause stopped this turn. The conversation waits for the resume.
+                        session.paused()
+                        session.paused = null
+                        continue
+                    } else if (message.subtype !== 'success') {
+                        error = message.errors.join(' ') || 'Agent task did not complete'
+                    } else {
+                        error = message.result || 'Agent task did not complete'
                     }
+                    // The conversation takes no more messages after its result.
+                    break
                 }
             }
         } catch (streamError) {
             if (streamError instanceof Error) error = streamError.message
         }
 
+        const { turnId } = session
         this.sessions.delete(threadId)
         const interrupted = session.abort.signal.aborted
+        session.send(null)
+        session.paused?.()
         this.queueEvent({
             type: 'turn-completed',
             threadId,

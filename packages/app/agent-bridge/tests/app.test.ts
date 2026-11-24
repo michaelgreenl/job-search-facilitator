@@ -225,6 +225,24 @@ describe('Agent bridge routes', () => {
         expect(runtime.interruptions).toHaveLength(0)
     })
 
+    it('pauses a running task, resumes it, and rejects a resume when it is not paused', async () => {
+        const runtime = new FakeRuntime()
+        const manager = new AgentTaskManager(runtime)
+        const app = createApp(manager, 'http://localhost')
+        const task = await manager.start(taskInput as StartAgentTaskInput)
+
+        const paused = await request(app).post(`/tasks/${task.id}/pause`).expect(202)
+
+        expect(paused.body).toMatchObject({ id: task.id, status: 'running' })
+
+        await request(app).post(`/tasks/${task.id}/pause`).expect(409)
+        await request(app).post(`/tasks/${task.id}/resume`).expect(202)
+        await request(app).post(`/tasks/${task.id}/resume`).expect(409)
+
+        expect(runtime.pauses).toHaveLength(1)
+        expect(runtime.resumes).toHaveLength(1)
+    })
+
     it('resumes a task after its browser-origin permission is approved', async () => {
         const runtime = new FakeRuntime()
         const manager = new AgentTaskManager(runtime)

@@ -72,3 +72,4 @@ export type AgentTaskEvent =
     | { type: 'completed'; output: JsonObject; createdAt: IsoDateTime }
     | { type: 'failed'; error: string; createdAt: IsoDateTime }
     | { type: 'cancelled'; createdAt: IsoDateTime }
+    | { type: 'paused' | 'resumed'; createdAt: IsoDateTime }

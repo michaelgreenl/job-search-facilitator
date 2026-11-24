@@ -11,6 +11,8 @@ export class FakeRuntime implements AgentRuntime {
     startAttempts = 0
     readonly decisions: Array<{ permissionId: string; decision: AgentPermissionDecision }> = []
     readonly interruptions: Array<{ threadId: string; turnId: string }> = []
+    readonly pauses: Array<{ threadId: string; turnId: string }> = []
+    readonly resumes: StartAgentTaskInput[] = []
     private readonly eventListeners = new Set<(event: AgentRuntimeEvent) => void>()
     private startError: Error | null = null
 
@@ -37,6 +39,16 @@ export class FakeRuntime implements AgentRuntime {
     async interruptTask(threadId: string, turnId: string): Promise<void> {
         this.interruptions.push({ threadId, turnId })
         await this.onInterrupt()
+    }
+
+    async pauseTask(threadId: string, turnId: string): Promise<void> {
+        this.pauses.push({ threadId, turnId })
+    }
+
+    async resumeTask(threadId: string, input: StartAgentTaskInput): Promise<StartedAgentTask> {
+        this.resumes.push(input)
+
+        return { threadId, turnId: `resumed-turn-id-${this.resumes.length}` }
     }
 
     resolvePermission(permissionId: string, decision: AgentPermissionDecision): boolean {

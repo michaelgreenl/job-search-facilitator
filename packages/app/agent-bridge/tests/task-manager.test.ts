@@ -719,6 +719,77 @@ describe('Agent task manager', () => {
         })
     })
 
+    it('keeps a paused task open and completes it from the turn that resumes it', async () => {
+        const runtime = new FakeRuntime()
+        const manager = new AgentTaskManager(runtime)
+        const started = await manager.start(input)
+
+        await manager.pause(started.id)
+        // The runtime reports the turn that the pause stopped.
+        runtime.emit({
+            type: 'turn-completed',
+            ...eventIdentity,
+            status: 'interrupted',
+            error: null,
+        })
+
+        expect(runtime.pauses).toEqual([eventIdentity])
+        expect(manager.get(started.id)).toMatchObject({ status: 'running' })
+
+        const resumed = await manager.resume(started.id)
+        const resumedIdentity = {
+            threadId: started.threadId,
+            turnId: resumed!.task.turnId,
+        }
+
+        expect(runtime.resumes).toEqual([input])
+        expect(resumedIdentity.turnId).not.toBe(started.turnId)
+
+        runtime.emit({ type: 'final-message', ...resumedIdentity, text: '{"contacts":[]}' })
+        runtime.emit({
+            type: 'turn-completed',
+            ...resumedIdentity,
+            status: 'completed',
+            error: null,
+        })
+
+        expect(manager.get(started.id)).toMatchObject({
+            status: 'completed',
+            output: { contacts: [] },
+        })
+        expect(
+            manager.connect(started.id, () => {})?.events.map(({ event }) => event.type),
+        ).toEqual(['activity', 'paused', 'resumed', 'completed'])
+    })
+
+    it('stops the inactivity timeout while a task is paused', async () => {
+        vi.useFakeTimers()
+        const runtime = new FakeRuntime()
+        const manager = new AgentTaskManager(runtime)
+        const started = await manager.start(input)
+
+        await manager.pause(started.id)
+        await vi.advanceTimersByTimeAsync(inactivityTimeoutMs * 2)
+
+        expect(manager.get(started.id)?.status).toBe('running')
+
+        await manager.resume(started.id)
+        await vi.advanceTimersByTimeAsync(inactivityTimeoutMs)
+
+        expect(manager.get(started.id)?.status).toBe('failed')
+    })
+
+    it('cancels a paused task', async () => {
+        const runtime = new FakeRuntime()
+        const manager = new AgentTaskManager(runtime)
+        const started = await manager.start(input)
+
+        await manager.pause(started.id)
+        const result = await manager.cancel(started.id)
+
+        expect(result).toMatchObject({ accepted: true, task: { status: 'cancelled' } })
+    })
+
     it('fails running tasks once when the runtime fails and preserves completed tasks', async () => {
         const runtime = new FakeRuntime()
         const manager = new AgentTaskManager(runtime)
