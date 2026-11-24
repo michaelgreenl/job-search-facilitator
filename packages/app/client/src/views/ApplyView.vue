@@ -10,6 +10,7 @@ import {
 } from '@job-search-facilitator/core'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, reactive, shallowRef, watch } from 'vue'
+import PanelSplit from '@/components/base/PanelSplit.vue'
 import BaseDropdown, { type BaseDropdownOption } from '@/components/base/BaseDropdown.vue'
 import JobPostListPanel from '@/components/job-posts/JobPostListPanel.vue'
 import JobPostNotesPanel from '@/components/job-posts/JobPostNotesPanel.vue'
@@ -608,7 +609,7 @@ onMounted(() => {
 
 <template>
     <section class="apply-layout" aria-label="Job applications">
-        <div class="apply-panels">
+        <PanelSplit class="apply-panels">
             <JobPostListPanel
                 class="apply-panel apply-post-list glass-frame"
                 data-testid="apply-posts-panel"
@@ -706,7 +707,7 @@ onMounted(() => {
                 @retry-contacts="retryOutreachContacts"
                 @show-viewer="showViewer"
             />
-        </div>
+        </PanelSplit>
     </section>
 </template>
 

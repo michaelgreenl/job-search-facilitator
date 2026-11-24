@@ -12,6 +12,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDropdown, { type BaseDropdownOption } from '@/components/base/BaseDropdown.vue'
 import BasePanel from '@/components/base/BasePanel.vue'
+import PanelSplit from '@/components/base/PanelSplit.vue'
 import BasePopUp from '@/components/base/BasePopUp.vue'
 import { useBreakpoints } from '@/composables/useBreakpoints'
 import JobPostDetailsForm from '@/components/job-posts/JobPostDetailsForm.vue'
@@ -640,7 +641,7 @@ onMounted(() => {
             </template>
         </BasePopUp>
 
-        <div class="layout-panels">
+        <PanelSplit class="layout-panels">
             <ReviewSourcePanel
                 class="report-list-panel glass-frame"
                 data-testid="review-sources-panel"
@@ -765,7 +766,7 @@ onMounted(() => {
                 @remove="removeUserAddedPost"
                 @update-label="updateUserLabel"
             />
-        </div>
+        </PanelSplit>
     </section>
 </template>
 

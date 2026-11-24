@@ -7,6 +7,7 @@ import {
 } from '@job-search-facilitator/core'
 import { storeToRefs } from 'pinia'
 import { computed, onMounted, shallowRef, watch } from 'vue'
+import PanelSplit from '@/components/base/PanelSplit.vue'
 import JobPostListPanel from '@/components/job-posts/JobPostListPanel.vue'
 import JobPostNotesPanel from '@/components/job-posts/JobPostNotesPanel.vue'
 import OutreachPanel from '@/components/outreach/OutreachPanel.vue'
@@ -487,7 +488,7 @@ watch(
 </script>
 
 <template>
-    <section class="track-layout" aria-label="Application tracking">
+    <PanelSplit as="section" class="track-layout" aria-label="Application tracking">
         <JobPostListPanel
             class="track-panel track-post-list glass-frame"
             data-testid="track-posts-panel"
@@ -611,7 +612,7 @@ watch(
             @retry="retryOutreach"
             @show-viewer="showTrackedDetail"
         />
-    </section>
+    </PanelSplit>
 </template>
 
 <style scoped lang="scss">
