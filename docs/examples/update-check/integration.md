@@ -76,6 +76,8 @@ Use connected Chrome and existing sessions. Create tabs only for this run and cl
 
 Search Gmail by each returned company, role, and relevant date. Open only messages that could match.
 
+A job that the user entered by hand can have a null company or URL. Its contact can have a null title or profile URL. Search with the values that are present.
+
 Search LinkedIn messages for each exact returned contact. Inspect only that matching conversation.
 
 Never search before the returned `appliedAt` or `messagedAt` value.

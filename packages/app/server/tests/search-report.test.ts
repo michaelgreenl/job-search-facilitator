@@ -15,7 +15,7 @@ import type {
 
 const reportDate = '2026-07-12'
 
-const post: JobPost = {
+const post = {
     id: '11111111-1111-4111-8111-111111111111',
     sourceKey: 'example-source:123',
     roleTitle: 'Software Engineer',
@@ -34,7 +34,7 @@ const post: JobPost = {
     archivedAt: null,
     createdAt: '2026-07-12T10:00:00.000Z',
     updatedAt: '2026-07-12T10:00:00.000Z',
-}
+} satisfies JobPost
 
 const existingReport: JobSearchReport = {
     id: '22222222-2222-4222-8222-222222222222',
@@ -71,17 +71,17 @@ const input: UpsertJobSearchReportInput = {
         recommendedAction: result.recommendedAction,
         legitimacyNotes: result.legitimacyNotes,
         post: {
-            sourceKey: result.post.sourceKey,
+            sourceKey: post.sourceKey,
             description: 'Complete job description',
-            roleTitle: result.post.roleTitle,
-            company: result.post.company,
-            location: result.post.location,
-            compensation: result.post.compensation,
-            techStack: result.post.techStack,
-            postSource: result.post.postSource,
-            postUrl: result.post.postUrl,
-            applicationUrl: result.post.applicationUrl,
-            postStatus: result.post.postStatus,
+            roleTitle: post.roleTitle,
+            company: post.company,
+            location: post.location,
+            compensation: post.compensation,
+            techStack: post.techStack,
+            postSource: post.postSource,
+            postUrl: post.postUrl,
+            applicationUrl: post.applicationUrl,
+            postStatus: post.postStatus,
         },
     })),
 }

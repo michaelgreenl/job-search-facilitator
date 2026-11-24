@@ -94,6 +94,43 @@ describe('outreach contact routes', () => {
         expect(create).toHaveBeenCalledExactlyOnceWith(jobPostId, contactInput)
     })
 
+    it('saves a contact that the user entered with only a name', async () => {
+        const { create, repository } = createFakeRepository()
+        const nameOnly: OutreachContactInput = {
+            personName: 'Ada Lovelace',
+            personTitle: null,
+            profileUrl: null,
+            email: null,
+            relevanceRationale: null,
+            draftMessage: null,
+        }
+
+        await request(createTestApp(repository))
+            .post(`/job-posts/${jobPostId}/outreach-contacts`)
+            .send(nameOnly)
+            .expect(201)
+
+        expect(create).toHaveBeenCalledExactlyOnceWith(jobPostId, nameOnly)
+    })
+
+    it('forwards the details of a contact that the user edited', async () => {
+        const { repository, update } = createFakeRepository()
+        const details = {
+            personName: 'Ada King',
+            personTitle: null,
+            profileUrl: 'https://www.linkedin.com/in/ada-king',
+            email: null,
+            relevanceRationale: null,
+        }
+
+        await request(createTestApp(repository))
+            .patch(`/job-posts/${jobPostId}/outreach-contacts/${existingContact.id}`)
+            .send(details)
+            .expect(200)
+
+        expect(update).toHaveBeenCalledExactlyOnceWith(jobPostId, existingContact.id, details)
+    })
+
     it.each([true, false])('updates a saved contact messaged status to %s', async (messaged) => {
         const { repository, update } = createFakeRepository()
 
@@ -157,7 +194,7 @@ describe('outreach contact routes', () => {
         ['an invalid job post id', 'invalid-id', existingContact.id, { messaged: true }],
         ['an invalid contact id', jobPostId, 'invalid-id', { messaged: true }],
         ['a non-boolean status', jobPostId, existingContact.id, { messaged: 'yes' }],
-        ['an extra field', jobPostId, existingContact.id, { messaged: true, personName: 'Grace' }],
+        ['an extra field', jobPostId, existingContact.id, { messaged: true, createdAt: 'now' }],
         ['an empty body', jobPostId, existingContact.id, {}],
     ])('rejects an update with %s', async (_description, postId, contactId, input) => {
         const { repository, update } = createFakeRepository()

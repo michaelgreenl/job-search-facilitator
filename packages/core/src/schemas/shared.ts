@@ -20,6 +20,8 @@ export const createParser =
     }
 
 export const nonBlankStringSchema = z.string().refine((value) => value.trim().length > 0)
+/** Text that a request supplies. It has a non-space character and loses its outer spaces. */
+export const nonBlankInputStringSchema = z.string().regex(/\S/).trim()
 export const isoDateTimeSchema = z.iso.datetime({ offset: true })
 const parseUrl = (value: string) => {
     try {

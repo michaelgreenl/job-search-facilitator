@@ -3,12 +3,14 @@ import type {
     ContactDiscoveryResult,
     DraftRevisionResult,
     OutreachContact,
+    OutreachContactDetailsInput,
 } from '../types/outreach.ts'
 import type { AgentOutputSchema } from '../types/agent.ts'
 import {
     createParser,
     isoDateTimeSchema,
     linkedInProfileUrlSchema,
+    nonBlankInputStringSchema,
     nonBlankStringSchema,
     toAgentOutputSchema,
 } from './shared.ts'
@@ -17,17 +19,25 @@ export const outreachContactSchema: z.ZodType<OutreachContact> = z.looseObject({
     id: z.uuid(),
     jobPostId: z.uuid(),
     personName: nonBlankStringSchema,
-    personTitle: nonBlankStringSchema,
-    profileUrl: linkedInProfileUrlSchema,
+    personTitle: nonBlankStringSchema.nullable(),
+    profileUrl: linkedInProfileUrlSchema.nullable(),
     email: z.email().nullable(),
-    relevanceRationale: nonBlankStringSchema,
-    draftMessage: nonBlankStringSchema,
+    relevanceRationale: nonBlankStringSchema.nullable(),
+    draftMessage: nonBlankStringSchema.nullable(),
     messaged: z.boolean(),
     messagedAt: isoDateTimeSchema.nullable(),
     respondedAt: isoDateTimeSchema.nullable(),
     createdAt: isoDateTimeSchema,
     updatedAt: isoDateTimeSchema,
 })
+
+export const outreachContactDetailsInputSchema = z.strictObject({
+    personName: nonBlankInputStringSchema.max(500),
+    personTitle: nonBlankInputStringSchema.max(500).nullable(),
+    profileUrl: linkedInProfileUrlSchema.max(4_096).nullable(),
+    email: z.email().max(320).nullable(),
+    relevanceRationale: nonBlankInputStringSchema.max(5_000).nullable(),
+}) satisfies z.ZodType<OutreachContactDetailsInput>
 
 const agentOutputTextSchema = z.string().regex(/\S/)
 const linkedInAgentOutputSchema = z

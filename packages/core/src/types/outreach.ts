@@ -46,11 +46,11 @@ export interface OutreachContact {
     id: string
     jobPostId: string
     personName: string
-    personTitle: string
-    profileUrl: string
+    personTitle: string | null
+    profileUrl: string | null
     email: string | null
-    relevanceRationale: string
-    draftMessage: string
+    relevanceRationale: string | null
+    draftMessage: string | null
     messaged: boolean
     messagedAt: IsoDateTime | null
     respondedAt: IsoDateTime | null
@@ -63,6 +63,12 @@ export type OutreachContactInput = Pick<
     'personName' | 'personTitle' | 'profileUrl' | 'email' | 'relevanceRationale' | 'draftMessage'
 >
 
+/** The details of a contact that the user enters or edits. Only the name is required. */
+export type OutreachContactDetailsInput = Pick<
+    OutreachContact,
+    'personName' | 'personTitle' | 'profileUrl' | 'email' | 'relevanceRationale'
+>
+
 export type ContactDiscoveryResult =
     | { outcome: 'contact'; contact: OutreachContactInput; error: null }
     | { outcome: 'failed'; contact: null; error: string }
@@ -72,7 +78,7 @@ export interface DraftRevisionResult {
     response: string
 }
 
-export interface UpdateOutreachContactInput {
+export interface UpdateOutreachContactInput extends Partial<OutreachContactDetailsInput> {
     draftMessage?: string
     messaged?: boolean
     responded?: boolean

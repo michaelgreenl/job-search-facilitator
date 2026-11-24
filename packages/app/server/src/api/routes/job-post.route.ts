@@ -17,6 +17,7 @@ export const createJobPostRouter = (
 
     router.get('/', controller.list)
     router.post('/', controller.createUserAdded)
+    router.post('/manual', controller.createManual)
     router.get('/apply-queue', controller.listApplyQueue)
     router.get('/tracked', controller.listTracked)
     router.get('/user-added', controller.listUserAdded)
@@ -28,6 +29,7 @@ export const createJobPostRouter = (
     )
     router.get('/:id/artifacts/:kind', applicationArtifactController.open)
     router.delete('/:id/artifacts/:kind', applicationArtifactController.remove)
+    router.put('/:id/details', controller.updateDetails)
     router.get('/:id', controller.getById)
     router.patch('/:id', controller.updateById)
 

@@ -23,13 +23,13 @@ model JobPost {
   id                         String               @id @default(uuid()) @db.Uuid
   sourceKey                  String               @unique
   roleTitle                  String
-  company                    String
+  company                    String?
   location                   String?
   compensation               String?
-  techStack                  String
-  postSource                 String
-  postUrl                    String
-  applicationUrl             String
+  techStack                  String?
+  postSource                 String?
+  postUrl                    String?
+  applicationUrl             String?
   postStatus                 PostStatus           @default(UNKNOWN)
   applicationStatus          ApplicationStatus    @default(NOT_APPLIED)
   appliedAt                  DateTime?            @db.Timestamptz(3)
@@ -52,19 +52,19 @@ model JobPost {
 model JobPostSnapshot {
   jobPostId   String   @id @db.Uuid
   description String
-  sourceUrl   String
+  sourceUrl   String?
   capturedAt  DateTime @db.Timestamptz(3)
   jobPost     JobPost  @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
 }
 
 model UserAddedJobPost {
   postId               String     @id @db.Uuid
-  agentLabel           AgentLabel
-  fitRationale         String
-  applicationFlow      String
-  keyLegitimacySignals String
-  recommendedResume    String
-  recommendedAction    String
+  agentLabel           AgentLabel?
+  fitRationale         String?
+  applicationFlow      String?
+  keyLegitimacySignals String?
+  recommendedResume    String?
+  recommendedAction    String?
   legitimacyNotes      String?
   criteriaBlockers     String[]   @default([])
   createdAt            DateTime   @default(now()) @db.Timestamptz(3)

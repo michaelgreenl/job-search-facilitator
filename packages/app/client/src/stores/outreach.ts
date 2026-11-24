@@ -170,7 +170,7 @@ export const useOutreachStore = defineStore('outreach', () => {
         () =>
             contact.value !== null &&
             draft.value.trim().length > 0 &&
-            draft.value !== contact.value.draftMessage,
+            draft.value !== (contact.value.draftMessage ?? ''),
     )
     const restoreContactListPending = computed(
         () =>
@@ -378,7 +378,13 @@ export const useOutreachStore = defineStore('outreach', () => {
     }
 
     async function startContactDiscovery(post: JobPost) {
-        if (postId.value !== post.id || contactsLoading.value || contactUpdating.value) {
+        // The Agent finds a contact through the company of the post.
+        if (
+            postId.value !== post.id ||
+            post.company === null ||
+            contactsLoading.value ||
+            contactUpdating.value
+        ) {
             return false
         }
 
@@ -447,7 +453,7 @@ export const useOutreachStore = defineStore('outreach', () => {
     function selectContact(selectedContact: OutreachContact) {
         selectedTaskId.value = null
         contact.value = selectedContact
-        draft.value = selectedContact.draftMessage
+        draft.value = selectedContact.draftMessage ?? ''
         assistantReply.value = null
         contactUpdateError.value = null
         draftSaveError.value = null
@@ -517,7 +523,7 @@ export const useOutreachStore = defineStore('outreach', () => {
             activePostId === null ||
             selectedContact === null ||
             !currentDraft.trim() ||
-            currentDraft === selectedContact.draftMessage ||
+            currentDraft === (selectedContact.draftMessage ?? '') ||
             contactUpdating.value
         ) {
             return null
@@ -545,7 +551,7 @@ export const useOutreachStore = defineStore('outreach', () => {
                 contact.value = updatedContact
 
                 if (draft.value === currentDraft) {
-                    draft.value = updatedContact.draftMessage
+                    draft.value = updatedContact.draftMessage ?? ''
                 }
             }
 
@@ -742,7 +748,7 @@ export const useOutreachStore = defineStore('outreach', () => {
         try {
             const savedContacts = await fetchOutreachContacts(session.postId)
             const existingContact = savedContacts.find(
-                ({ profileUrl }) => profileUrl === input.profileUrl,
+                ({ profileUrl }) => profileUrl !== null && profileUrl === input.profileUrl,
             )
             const savedContact =
                 existingContact ?? (await createOutreachContact(session.postId, input))
@@ -759,7 +765,7 @@ export const useOutreachStore = defineStore('outreach', () => {
 
                 if (selectedTaskId.value === session.taskId) {
                     contact.value = savedContact
-                    draft.value = savedContact.draftMessage
+                    draft.value = savedContact.draftMessage ?? ''
                     assistantReply.value = null
                 }
             }

@@ -176,6 +176,7 @@ function toggleMessaged() {
                 {{ messagedError }}
             </p>
             <a
+                v-if="contact.profileUrl"
                 class="person-name"
                 :href="contact.profileUrl"
                 target="_blank"
@@ -183,11 +184,12 @@ function toggleMessaged() {
             >
                 {{ contact.personName }} ↗
             </a>
-            <span class="person-title">{{ contact.personTitle }}</span>
+            <span v-else class="person-name">{{ contact.personName }}</span>
+            <span v-if="contact.personTitle" class="person-title">{{ contact.personTitle }}</span>
             <a v-if="contact.email" class="person-email" :href="`mailto:${contact.email}`">
                 {{ contact.email }}
             </a>
-            <div class="rationale-copy">
+            <div v-if="contact.relevanceRationale" class="rationale-copy">
                 <p
                     :id="descriptionId"
                     ref="descriptionElement"

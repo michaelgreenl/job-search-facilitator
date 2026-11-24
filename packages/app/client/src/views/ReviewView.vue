@@ -2,7 +2,6 @@
 import {
     type JobPost,
     type JobSearchReport,
-    type StandaloneJobRecommendation,
     type UserAddedJobPost,
     type UserLabel,
 } from '@job-search-facilitator/core'
@@ -16,6 +15,7 @@ import { useBreakpoints } from '@/composables/useBreakpoints'
 import JobPostListPanel from '@/components/job-posts/JobPostListPanel.vue'
 import JobPostViewPanel, {
     type JobPostViewPanelMode,
+    type JobPostViewRecommendation,
 } from '@/components/job-posts/JobPostViewPanel.vue'
 import JobPostImportPanel from '@/components/review/JobPostImportPanel.vue'
 import ReviewSourcePanel from '@/components/review/ReviewSourcePanel.vue'
@@ -33,7 +33,7 @@ const postFilterStorageKey = 'job-search-facilitator:review-post-filter'
 interface ReviewItem {
     post: JobPost
     description: string | null
-    recommendation: StandaloneJobRecommendation
+    recommendation: JobPostViewRecommendation
     criteriaBlockers: readonly string[]
 }
 

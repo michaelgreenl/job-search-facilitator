@@ -36,13 +36,13 @@ export interface JobPost {
     id: string
     sourceKey: string
     roleTitle: string
-    company: string
+    company: string | null
     location: string | null
     compensation: string | null
-    techStack: string
-    postSource: string
-    postUrl: string
-    applicationUrl: string
+    techStack: string | null
+    postSource: string | null
+    postUrl: string | null
+    applicationUrl: string | null
     postStatus: PostStatus
     applicationStatus: ApplicationStatus
     appliedAt: IsoDateTime | null
@@ -55,8 +55,26 @@ export interface JobPost {
 
 export interface JobPostSnapshot {
     description: string
-    sourceUrl: string
+    sourceUrl: string | null
     capturedAt: IsoDateTime
+}
+
+/** The details of a job post that the user enters or edits. Only the role title is required. */
+export interface JobPostDetailsInput {
+    roleTitle: string
+    company: string | null
+    location: string | null
+    compensation: string | null
+    techStack: string | null
+    postSource: string | null
+    postUrl: string | null
+    applicationUrl: string | null
+    description: string | null
+}
+
+export interface JobPostDetails {
+    post: JobPost
+    jobPostSnapshot: JobPostSnapshot | null
 }
 
 export interface JobPostInput {
@@ -133,7 +151,10 @@ export type CreateUserAddedJobPostInput = StandaloneJobRecommendation & {
     criteriaBlockers: string[]
 }
 
-export type UserAddedJobPost = StandaloneJobRecommendation & {
+/** A post that the user entered has no Agent recommendation, so each part of it is null. */
+export type UserAddedJobPost = {
+    [Part in keyof StandaloneJobRecommendation]: StandaloneJobRecommendation[Part] | null
+} & {
     post: JobPost
     criteriaBlockers: string[]
     jobPostSnapshot: JobPostSnapshot | null

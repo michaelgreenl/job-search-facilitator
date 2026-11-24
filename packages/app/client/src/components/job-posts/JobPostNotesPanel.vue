@@ -46,7 +46,7 @@ async function save() {
         :active="active"
         :adjacent="adjacent"
         eyebrow="Notes"
-        :title="post.company"
+        :title="post.company ?? post.roleTitle"
         back-label="Back to job post"
         back-test-id="back-from-job-post-notes"
         back-mobile-only
@@ -70,7 +70,7 @@ async function save() {
             v-model="draft"
             class="notes-textarea"
             data-testid="job-post-notes"
-            :aria-label="`Notes for ${post.company}`"
+            :aria-label="`Notes for ${post.company ?? post.roleTitle}`"
             :maxlength="MAX_JOB_POST_NOTES_LENGTH"
             placeholder="Add notes"
             @keydown.meta.s.prevent="save"

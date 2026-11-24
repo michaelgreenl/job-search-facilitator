@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePostStore } from '../stores/post'
 import { jsonResponse } from '@/test/support/http'
 
-const post: JobPost = {
+const post = {
     id: '42a2193a-1fcc-4aa0-b8e7-976bd8f107eb',
     sourceKey: 'example:post-1',
     roleTitle: 'Software Engineer',
@@ -27,9 +27,9 @@ const post: JobPost = {
     archivedAt: null,
     createdAt: '2026-07-13T12:00:00.000Z',
     updatedAt: '2026-07-13T12:00:00.000Z',
-}
+} satisfies JobPost
 
-const userAddedPost: UserAddedJobPost = {
+const userAddedPost = {
     agentLabel: 'target',
     fitRationale: 'Strong TypeScript and Vue fit',
     applicationFlow: 'Direct company application',
@@ -46,7 +46,7 @@ const userAddedPost: UserAddedJobPost = {
     },
     addedAt: '2026-07-27T12:00:00.000Z',
     updatedAt: '2026-07-27T12:00:00.000Z',
-}
+} satisfies UserAddedJobPost
 
 const createUserAddedPostInput: CreateUserAddedJobPostInput = {
     agentLabel: userAddedPost.agentLabel,

@@ -1,4 +1,4 @@
-import type { JobPostInput } from '@job-search-facilitator/core'
+import type { JobPost } from '@job-search-facilitator/core'
 
 const trackingQueryKeys = new Set([
     'dclid',
@@ -112,8 +112,8 @@ const isCanonicalJobUrl = (url: URL, pathSegments: string[]): boolean => {
     return hasJobPath || hasJobQuery || hasAtsUuid
 }
 
-const identityAliasesForUrl = (value: string): string[] => {
-    const url = URL.parse(value)
+const identityAliasesForUrl = (value: string | null): string[] => {
+    const url = value === null ? null : URL.parse(value)
 
     if (url === null) {
         return []
@@ -167,7 +167,7 @@ const identityAliasesForUrl = (value: string): string[] => {
 }
 
 export const identityAliasesForPost = (
-    post: Pick<JobPostInput, 'postUrl' | 'applicationUrl'>,
+    post: Pick<JobPost, 'postUrl' | 'applicationUrl'>,
 ): string[] => [
     ...new Set([
         ...identityAliasesForUrl(post.postUrl),
@@ -176,5 +176,5 @@ export const identityAliasesForPost = (
 ]
 
 export const identityTokensForPost = (
-    post: Pick<JobPostInput, 'sourceKey' | 'postUrl' | 'applicationUrl'>,
+    post: Pick<JobPost, 'sourceKey' | 'postUrl' | 'applicationUrl'>,
 ): string[] => [`source-key:${post.sourceKey}`, ...identityAliasesForPost(post)]

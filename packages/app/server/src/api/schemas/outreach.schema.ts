@@ -1,17 +1,7 @@
+import { outreachContactDetailsInputSchema } from '@job-search-facilitator/core'
 import { z } from 'zod'
 
 const nonBlankString = z.string().trim().min(1)
-const linkedInProfileUrl = z
-    .string()
-    .trim()
-    .url()
-    .refine((value) => {
-        const url = new URL(value)
-        const linkedInHost =
-            url.hostname === 'linkedin.com' || url.hostname.endsWith('.linkedin.com')
-
-        return url.protocol === 'https:' && linkedInHost && url.pathname.startsWith('/in/')
-    })
 
 export const outreachContactJobPostParamsSchema = z.strictObject({
     jobPostId: z.uuid(),
@@ -22,17 +12,13 @@ export const outreachContactParamsSchema = z.strictObject({
     contactId: z.uuid(),
 })
 
-export const outreachContactInputSchema = z.strictObject({
-    personName: nonBlankString,
-    personTitle: nonBlankString,
-    profileUrl: linkedInProfileUrl,
-    email: z.email().nullable(),
-    relevanceRationale: nonBlankString,
-    draftMessage: nonBlankString,
+export const outreachContactInputSchema = outreachContactDetailsInputSchema.extend({
+    draftMessage: nonBlankString.nullable(),
 })
 
 export const updateOutreachContactInputSchema = z
     .strictObject({
+        ...outreachContactDetailsInputSchema.partial().shape,
         draftMessage: nonBlankString.optional(),
         messaged: z.boolean().optional(),
         responded: z.boolean().optional(),

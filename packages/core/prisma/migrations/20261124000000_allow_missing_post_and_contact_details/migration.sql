@@ -1,0 +1,23 @@
+ALTER TABLE "JobPost"
+ALTER COLUMN "company" DROP NOT NULL,
+ALTER COLUMN "techStack" DROP NOT NULL,
+ALTER COLUMN "postSource" DROP NOT NULL,
+ALTER COLUMN "postUrl" DROP NOT NULL,
+ALTER COLUMN "applicationUrl" DROP NOT NULL;
+
+ALTER TABLE "JobPostSnapshot"
+ALTER COLUMN "sourceUrl" DROP NOT NULL;
+
+ALTER TABLE "UserAddedJobPost"
+ALTER COLUMN "agentLabel" DROP NOT NULL,
+ALTER COLUMN "fitRationale" DROP NOT NULL,
+ALTER COLUMN "applicationFlow" DROP NOT NULL,
+ALTER COLUMN "keyLegitimacySignals" DROP NOT NULL,
+ALTER COLUMN "recommendedResume" DROP NOT NULL,
+ALTER COLUMN "recommendedAction" DROP NOT NULL;
+
+ALTER TABLE "OutreachContact"
+ALTER COLUMN "personTitle" DROP NOT NULL,
+ALTER COLUMN "profileUrl" DROP NOT NULL,
+ALTER COLUMN "relevanceRationale" DROP NOT NULL,
+ALTER COLUMN "draftMessage" DROP NOT NULL;

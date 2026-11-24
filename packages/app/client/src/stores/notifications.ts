@@ -23,6 +23,10 @@ export type AppNotification = NotificationContent &
     )
 
 /** The route that shows the Agent stream of a session. */
+/** Names a job post by its company and role. A post that the user entered can have no company. */
+const postTitle = ({ company, roleTitle }: Pick<JobPost, 'company' | 'roleTitle'>) =>
+    company === null ? roleTitle : `${company} · ${roleTitle}`
+
 const sessionScreen = (session: AgentSession, post: JobPost | null) =>
     session.kind === 'job-post-import'
         ? 'review'
@@ -70,7 +74,7 @@ export const useNotificationStore = defineStore('notifications', () => {
                                   ? 'Job post import'
                                   : post === null
                                     ? 'Outreach'
-                                    : `${post.company} · ${post.roleTitle}`,
+                                    : postTitle(post),
                           message: permission.message,
                           createdAt: request.createdAt,
                           read: false,
@@ -86,7 +90,7 @@ export const useNotificationStore = defineStore('notifications', () => {
             ...updates.value.map((update) => ({
                 id: update.id,
                 kind: 'application-update' as const,
-                title: `${update.company} · ${update.roleTitle}`,
+                title: postTitle(update),
                 message: update.summary,
                 createdAt: update.occurredAt,
                 read: update.read,

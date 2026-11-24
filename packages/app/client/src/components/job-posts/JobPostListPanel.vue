@@ -145,9 +145,13 @@ const emit = defineEmits<{
                         @click="emit('select', post.id)"
                     >
                         <div class="post-card-copy">
-                            <span class="component-label">{{ post.company }}</span>
+                            <span v-if="post.company" class="component-label">
+                                {{ post.company }}
+                            </span>
                             <strong class="post-role">{{ post.roleTitle }}</strong>
-                            <span class="post-company">{{ post.location }}</span>
+                            <span v-if="post.location" class="post-company">
+                                {{ post.location }}
+                            </span>
                             <span v-if="post.postSource" class="post-meta">
                                 · Source - {{ post.postSource }}
                             </span>

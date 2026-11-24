@@ -204,6 +204,55 @@ describe('job post repository', () => {
         expect(resultCount).toBe(0)
     })
 
+    it('saves a post that the user entered with only a role title, then replaces its details', async () => {
+        const titleOnly = {
+            roleTitle: 'Software Engineer',
+            company: null,
+            location: null,
+            compensation: null,
+            techStack: null,
+            postSource: null,
+            postUrl: null,
+            applicationUrl: null,
+            description: null,
+        }
+        const created = await jobPostRepository.createManual(titleOnly)
+
+        expect(await jobPostRepository.findUserAdded()).toEqual([created])
+        expect(created).toMatchObject({
+            agentLabel: null,
+            recommendedResume: null,
+            jobPostSnapshot: null,
+            post: { roleTitle: 'Software Engineer', company: null, postUrl: null },
+        })
+
+        const edited = await jobPostRepository.updateDetails(created.post.id, {
+            ...titleOnly,
+            company: 'Example Company',
+            postUrl: 'https://example.com/jobs/123',
+            description: 'Build the product.',
+        })
+
+        expect(edited).toMatchObject({
+            post: { id: created.post.id, company: 'Example Company' },
+            jobPostSnapshot: {
+                description: 'Build the product.',
+                sourceUrl: 'https://example.com/jobs/123',
+            },
+        })
+
+        const cleared = await jobPostRepository.updateDetails(created.post.id, titleOnly)
+
+        expect(cleared).toMatchObject({ post: { company: null }, jobPostSnapshot: null })
+        expect(await prisma.jobPostSnapshot.count()).toBe(0)
+        expect(
+            await jobPostRepository.updateDetails(
+                '99999999-9999-4999-8999-999999999999',
+                titleOnly,
+            ),
+        ).toBeNull()
+    })
+
     it('deletes a user-added job and its related data', async () => {
         await searchReportRepository.upsertById(
             '11111111-1111-4111-8111-111111111111',
@@ -761,6 +810,40 @@ describe('outreach contact repository', () => {
         expect(contacts).toHaveLength(2)
         expect(contacts.map(({ id }) => id)).toEqual(expect.arrayContaining([first.id, second.id]))
         expect(contacts.find(({ id }) => id === first.id)?.draftMessage).toBe(revisedDraftMessage)
+    })
+
+    it('stores a contact that has only a name, then updates its details', async () => {
+        const report = await searchReportRepository.upsertById(
+            '11111111-1111-4111-8111-111111111111',
+            '2026-07-21',
+            createReportInput(),
+        )
+        const jobPostId = report.report.results[0]!.post.id
+        const contact = await outreachContactRepository.create(jobPostId, {
+            personName: 'Ada Lovelace',
+            personTitle: null,
+            profileUrl: null,
+            email: null,
+            relevanceRationale: null,
+            draftMessage: null,
+        })
+
+        expect(contact).toMatchObject({ personName: 'Ada Lovelace', draftMessage: null })
+
+        const edited = await outreachContactRepository.update(jobPostId, contact!.id, {
+            personName: 'Ada King',
+            personTitle: 'Engineering Manager',
+            profileUrl: null,
+            email: 'ada@example.com',
+            relevanceRationale: null,
+        })
+
+        expect(edited).toMatchObject({
+            personName: 'Ada King',
+            personTitle: 'Engineering Manager',
+            email: 'ada@example.com',
+            draftMessage: null,
+        })
     })
 
     it('removes only a contact belonging to the supplied job post', async () => {

@@ -252,11 +252,11 @@ const historyFeedbackTextLimits = {
 } as const
 const historyFeedbackPostSchema = z.strictObject({
     title: z.string().regex(/\S/).max(historyFeedbackTextLimits.title),
-    company: z.string().regex(/\S/).max(historyFeedbackTextLimits.company),
+    company: z.string().regex(/\S/).max(historyFeedbackTextLimits.company).nullable(),
     location: z.string().regex(/\S/).max(historyFeedbackTextLimits.location).nullable(),
     compensation: z.string().regex(/\S/).max(historyFeedbackTextLimits.compensation).nullable(),
-    techStack: z.string().regex(/\S/).max(historyFeedbackTextLimits.techStack),
-    postSource: z.string().regex(/\S/).max(historyFeedbackTextLimits.postSource),
+    techStack: z.string().regex(/\S/).max(historyFeedbackTextLimits.techStack).nullable(),
+    postSource: z.string().regex(/\S/).max(historyFeedbackTextLimits.postSource).nullable(),
     userLabel: z.enum(USER_LABELS).nullable(),
     applicationStatus: z.enum(APPLICATION_STATUSES),
     appliedAt: z.iso.datetime({ offset: true }).nullable(),
@@ -568,7 +568,10 @@ export const createHistoryArtifacts = (
         .map((post) =>
             historyFeedbackPostSchema.parse({
                 title: boundedFeedbackText(post.roleTitle, historyFeedbackTextLimits.title),
-                company: boundedFeedbackText(post.company, historyFeedbackTextLimits.company),
+                company: boundedNullableFeedbackText(
+                    post.company,
+                    historyFeedbackTextLimits.company,
+                ),
                 location: boundedNullableFeedbackText(
                     post.location,
                     historyFeedbackTextLimits.location,
@@ -577,8 +580,11 @@ export const createHistoryArtifacts = (
                     post.compensation,
                     historyFeedbackTextLimits.compensation,
                 ),
-                techStack: boundedFeedbackText(post.techStack, historyFeedbackTextLimits.techStack),
-                postSource: boundedFeedbackText(
+                techStack: boundedNullableFeedbackText(
+                    post.techStack,
+                    historyFeedbackTextLimits.techStack,
+                ),
+                postSource: boundedNullableFeedbackText(
                     post.postSource,
                     historyFeedbackTextLimits.postSource,
                 ),

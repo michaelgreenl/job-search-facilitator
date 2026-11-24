@@ -1,5 +1,19 @@
 <script lang="ts">
-import type { ApplicationArtifact, ApplicationArtifactKind } from '@job-search-facilitator/core'
+import type {
+    ApplicationArtifact,
+    ApplicationArtifactKind,
+    UserAddedJobPost,
+} from '@job-search-facilitator/core'
+
+/** The recommendation parts that the viewer shows. A post that the user entered has none. */
+export type JobPostViewRecommendation = Pick<
+    UserAddedJobPost,
+    | 'fitRationale'
+    | 'keyLegitimacySignals'
+    | 'legitimacyNotes'
+    | 'recommendedAction'
+    | 'recommendedResume'
+>
 
 export type JobPostViewPanelMode =
     | { kind: 'review' }
@@ -18,12 +32,7 @@ export type JobPostViewPanelMode =
 </script>
 
 <script setup lang="ts">
-import {
-    USER_LABELS,
-    type JobPost,
-    type StandaloneJobRecommendation,
-    type UserLabel,
-} from '@job-search-facilitator/core'
+import { USER_LABELS, type JobPost, type UserLabel } from '@job-search-facilitator/core'
 import { computed } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDropdown, { type BaseDropdownOption } from '@/components/base/BaseDropdown.vue'
@@ -42,7 +51,7 @@ const props = defineProps<{
     backMobileOnly?: boolean
     post: JobPost
     description?: string | null
-    recommendation?: StandaloneJobRecommendation
+    recommendation?: JobPostViewRecommendation
     criteriaBlockers?: readonly string[]
     labelUpdating: boolean
     labelError: string | null
@@ -100,13 +109,9 @@ const applyMode = computed(() => (props.mode.kind === 'apply' ? props.mode : nul
 const artifactFor = (kind: ApplicationArtifactKind) =>
     applyMode.value?.applicationArtifacts?.find((artifact) => artifact.kind === kind) ?? null
 const applied = computed(() => props.post.applicationStatus === 'awaiting-response')
-const toHttpUrl = (value: string) => {
-    try {
-        const url = new URL(value)
-        return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null
-    } catch {
-        return null
-    }
+const toHttpUrl = (value: string | null) => {
+    const url = value === null ? null : URL.parse(value)
+    return url?.protocol === 'http:' || url?.protocol === 'https:' ? url.href : null
 }
 const postUrl = computed(() => toHttpUrl(props.post.postUrl))
 const applicationUrl = computed(() => toHttpUrl(props.post.applicationUrl))
@@ -141,6 +146,7 @@ const labelOptions = computed<BaseDropdownOption[]>(() => [
 ])
 const content = computed(() => {
     const techStack = normalizeText(props.post.techStack)
+    const recommendedResume = props.recommendation?.recommendedResume ?? null
 
     return {
         compensation: normalizeText(props.post.compensation),
@@ -154,10 +160,10 @@ const content = computed(() => {
         ),
         postSource: normalizeText(props.post.postSource),
         recommendedAction: normalizeText(props.recommendation?.recommendedAction),
-        recommendedResume: props.recommendation
-            ? (RESUME_LABELS.get(props.recommendation.recommendedResume) ??
-              props.recommendation.recommendedResume)
-            : null,
+        recommendedResume:
+            recommendedResume === null
+                ? null
+                : (RESUME_LABELS.get(recommendedResume) ?? recommendedResume),
         techStack: techStack?.toLowerCase() === 'not recorded' ? null : techStack,
     }
 })

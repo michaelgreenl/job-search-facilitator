@@ -6,7 +6,10 @@ import {
 } from '@job-search-facilitator/core'
 import { z } from 'zod'
 
-export { createUserAddedJobPostInputSchema } from '@job-search-facilitator/core'
+export {
+    createUserAddedJobPostInputSchema,
+    jobPostDetailsInputSchema,
+} from '@job-search-facilitator/core'
 
 export const jobPostIdParamsSchema = z.strictObject({
     id: z.uuid(),

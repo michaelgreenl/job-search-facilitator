@@ -2,6 +2,7 @@ import type {
     ApplyQueueItem,
     CreateUserAddedJobPostInput,
     JobPost,
+    JobPostDetailsInput,
     TrackedJobPost,
     UpdateJobPostInput,
     UserAddedJobPost,
@@ -13,7 +14,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createJobPostRouter } from '../src/api/routes/job-post.route.ts'
 import type { JobPostRepository } from '../src/db/repositories/job-post.repository.ts'
 
-const existingPost: JobPost = {
+const existingPost = {
     id: '11111111-1111-4111-8111-111111111111',
     sourceKey: 'example-source:123',
     roleTitle: 'Software Engineer',
@@ -32,7 +33,7 @@ const existingPost: JobPost = {
     archivedAt: null,
     createdAt: '2026-07-12T10:00:00.000Z',
     updatedAt: '2026-07-12T10:00:00.000Z',
-}
+} satisfies JobPost
 
 const missingPostId = '22222222-2222-4222-8222-222222222222'
 const applyQueueItem: ApplyQueueItem = {
@@ -52,7 +53,7 @@ const trackedPost: TrackedJobPost = {
     applicationArtifacts: [],
     activities: [],
 }
-const userAddedPost: UserAddedJobPost = {
+const userAddedPost = {
     agentLabel: 'target',
     fitRationale: 'Strong TypeScript experience',
     applicationFlow: 'Direct company application',
@@ -65,6 +66,18 @@ const userAddedPost: UserAddedJobPost = {
     jobPostSnapshot: null,
     addedAt: '2026-07-12T10:00:00.000Z',
     updatedAt: '2026-07-12T10:00:00.000Z',
+} satisfies UserAddedJobPost
+// A post that the user entered with only its role title.
+const titleOnlyDetails: JobPostDetailsInput = {
+    roleTitle: 'Software Engineer',
+    company: null,
+    location: null,
+    compensation: null,
+    techStack: null,
+    postSource: null,
+    postUrl: null,
+    applicationUrl: null,
+    description: null,
 }
 const createUserAddedPostInput: CreateUserAddedJobPostInput = {
     agentLabel: userAddedPost.agentLabel,
@@ -100,11 +113,18 @@ const createFakeRepository = () => {
         item: userAddedPost,
         created: true,
     }))
+    const createManual = vi.fn(async (_input: JobPostDetailsInput) => userAddedPost)
     const removeUserAdded = vi.fn(async (_id: string) => true)
     const update = vi.fn(async (_id: string, input: UpdateJobPostInput) => ({
         post: { ...existingPost, ...input },
         inApplyQueue: false,
     }))
+    const updateDetails = vi.fn(
+        async (id: string, { description: _description, ...details }: JobPostDetailsInput) =>
+            id === missingPostId
+                ? null
+                : { post: { ...existingPost, ...details }, jobPostSnapshot: null },
+    )
     const repository: JobPostRepository = {
         findMany,
         findApplyQueue,
@@ -112,11 +132,15 @@ const createFakeRepository = () => {
         findUserAdded,
         findById,
         upsertUserAdded,
+        createManual,
         removeUserAdded,
         update,
+        updateDetails,
     }
 
     return {
+        createManual,
+        updateDetails,
         findApplyQueue,
         findTracked,
         findById,
@@ -206,6 +230,48 @@ describe('job post routes', () => {
             .expect(200, userAddedPost)
 
         expect(upsertUserAdded).toHaveBeenCalledExactlyOnceWith(createUserAddedPostInput)
+    })
+
+    it('saves a post that the user entered with only a role title', async () => {
+        const { createManual, repository } = createFakeRepository()
+
+        await request(createTestApp(repository))
+            .post('/job-posts/manual')
+            .send(titleOnlyDetails)
+            .expect(201, userAddedPost)
+
+        expect(createManual).toHaveBeenCalledExactlyOnceWith(titleOnlyDetails)
+    })
+
+    it('rejects a post that the user entered without a role title', async () => {
+        const { createManual, repository } = createFakeRepository()
+
+        await request(createTestApp(repository))
+            .post('/job-posts/manual')
+            .send({ ...titleOnlyDetails, roleTitle: ' ' })
+            .expect(400)
+
+        expect(createManual).not.toHaveBeenCalled()
+    })
+
+    it('replaces the details of a post and reports a missing post', async () => {
+        const { repository, updateDetails } = createFakeRepository()
+        const details = { ...titleOnlyDetails, company: 'Example Company' }
+
+        const edited = await request(createTestApp(repository))
+            .put(`/job-posts/${existingPost.id}/details`)
+            .send(details)
+            .expect(200)
+
+        expect(edited.body).toMatchObject({
+            post: { id: existingPost.id, company: 'Example Company', postUrl: null },
+        })
+        await request(createTestApp(repository))
+            .put(`/job-posts/${missingPostId}/details`)
+            .send(details)
+            .expect(404)
+
+        expect(updateDetails).toHaveBeenNthCalledWith(1, existingPost.id, details)
     })
 
     it('deletes a user-added job post', async () => {

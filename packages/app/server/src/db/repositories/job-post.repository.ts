@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import type {
     ApplyQueueItem,
     CreateUserAddedJobPostInput,
     JobPost,
+    JobPostDetails,
+    JobPostDetailsInput,
     JobRecommendationContext,
     TrackedJobPost,
     UpdateJobPostInput,
@@ -15,6 +18,7 @@ import { toJobPostActivity } from '../mappers/job-post-activity.mapper.ts'
 import {
     toJobPost,
     toJobPostSnapshot,
+    toPrismaJobPostDetailsData,
     toPrismaJobPostListingData,
     toPrismaApplicationStatus,
     toPrismaPostStatus,
@@ -40,8 +44,12 @@ export interface JobPostRepository {
     findUserAdded(): Promise<UserAddedJobPost[]>
     findById(id: string): Promise<JobPost | null>
     upsertUserAdded(input: CreateUserAddedJobPostInput): Promise<UserAddedJobPostUpsertResult>
+    /** Saves a post that the user entered. It has no Agent recommendation. */
+    createManual(input: JobPostDetailsInput): Promise<UserAddedJobPost>
     removeUserAdded(id: string): Promise<boolean>
     update(id: string, input: UpdateJobPostInput): Promise<UpdateJobPostResult | null>
+    /** Replaces the details of a post with the details that the user edited. */
+    updateDetails(id: string, input: JobPostDetailsInput): Promise<JobPostDetails | null>
 }
 
 // postStatus and archivedAt remain outside this policy until their Apply queue behavior is defined.
@@ -258,6 +266,69 @@ export const jobPostRepository: JobPostRepository = {
                 created: inserted.count === 1,
             }
         })
+    },
+
+    async createManual({ description, ...details }) {
+        const item = await prisma.userAddedJobPost.create({
+            data: {
+                post: {
+                    create: {
+                        sourceKey: `manual:${randomUUID()}`,
+                        ...toPrismaJobPostDetailsData(details),
+                        ...(description === null
+                            ? {}
+                            : {
+                                  snapshot: {
+                                      create: {
+                                          description,
+                                          sourceUrl: details.postUrl,
+                                          capturedAt: new Date(),
+                                      },
+                                  },
+                              }),
+                    },
+                },
+            },
+            include: userAddedJobPostInclude,
+        })
+
+        return toUserAddedJobPost(item)
+    },
+
+    async updateDetails(id, { description, ...details }) {
+        try {
+            return await prisma.$transaction(async (transaction) => {
+                const post = await transaction.jobPost.update({
+                    where: { id },
+                    data: toPrismaJobPostDetailsData(details),
+                })
+
+                if (description === null) {
+                    await transaction.jobPostSnapshot.deleteMany({ where: { jobPostId: id } })
+                    return { post: toJobPost(post), jobPostSnapshot: null }
+                }
+
+                // An existing snapshot keeps the page and time of its capture.
+                const snapshot = await transaction.jobPostSnapshot.upsert({
+                    where: { jobPostId: id },
+                    create: {
+                        jobPostId: id,
+                        description,
+                        sourceUrl: details.postUrl,
+                        capturedAt: new Date(),
+                    },
+                    update: { description },
+                })
+
+                return { post: toJobPost(post), jobPostSnapshot: toJobPostSnapshot(snapshot) }
+            })
+        } catch (error) {
+            if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') {
+                return null
+            }
+
+            throw error
+        }
     },
 
     async removeUserAdded(id) {

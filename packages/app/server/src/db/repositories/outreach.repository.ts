@@ -98,10 +98,14 @@ export const outreachContactRepository: OutreachContactRepository = {
 
                 const now = new Date()
                 const messaged = input.responded === true ? true : input.messaged
-                const data: Prisma.OutreachContactUpdateInput = {}
-
-                if (input.draftMessage !== undefined) {
-                    data.draftMessage = input.draftMessage
+                // The details that the user can edit. A field that the request omits stays as it is.
+                const data: Prisma.OutreachContactUpdateInput = {
+                    personName: input.personName,
+                    personTitle: input.personTitle,
+                    profileUrl: input.profileUrl,
+                    email: input.email,
+                    relevanceRationale: input.relevanceRationale,
+                    draftMessage: input.draftMessage,
                 }
 
                 if (messaged !== undefined) {

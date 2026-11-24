@@ -1,6 +1,7 @@
 import type {
     ApplicationStatus,
     JobPost,
+    JobPostDetailsInput,
     JobPostInput,
     JobPostSnapshot,
     PostStatus,
@@ -8,7 +9,7 @@ import type {
     UserLabel,
 } from '@job-search-facilitator/core'
 import { Prisma } from '@job-search-facilitator/core/prisma'
-import { toStandaloneJobRecommendation } from './search-report.mapper.ts'
+import { toAgentLabel } from './search-report.mapper.ts'
 
 type PrismaJobPost = Prisma.JobPostGetPayload<object>
 type PrismaJobPostSnapshot = Prisma.JobPostSnapshotGetPayload<object>
@@ -91,7 +92,13 @@ export const toJobPostSnapshot = (snapshot: PrismaJobPostSnapshot): JobPostSnaps
 })
 
 export const toUserAddedJobPost = (item: PrismaUserAddedJobPost): UserAddedJobPost => ({
-    ...toStandaloneJobRecommendation(item),
+    agentLabel: item.agentLabel === null ? null : toAgentLabel(item.agentLabel),
+    fitRationale: item.fitRationale,
+    applicationFlow: item.applicationFlow,
+    keyLegitimacySignals: item.keyLegitimacySignals,
+    recommendedResume: item.recommendedResume,
+    recommendedAction: item.recommendedAction,
+    legitimacyNotes: item.legitimacyNotes,
     post: toJobPost(item.post),
     criteriaBlockers: item.criteriaBlockers,
     jobPostSnapshot: item.post.snapshot === null ? null : toJobPostSnapshot(item.post.snapshot),
@@ -106,7 +113,7 @@ export const toPrismaPostStatus = (status: PostStatus) => postStatusToPrisma[sta
 
 export const toPrismaUserLabel = (label: UserLabel) => userLabelToPrisma[label]
 
-export const toPrismaJobPostListingData = (post: JobPostInput) =>
+export const toPrismaJobPostDetailsData = (post: Omit<JobPostDetailsInput, 'description'>) =>
     ({
         roleTitle: post.roleTitle,
         company: post.company,
@@ -116,5 +123,10 @@ export const toPrismaJobPostListingData = (post: JobPostInput) =>
         postSource: post.postSource,
         postUrl: post.postUrl,
         applicationUrl: post.applicationUrl,
+    }) satisfies Prisma.JobPostUpdateInput
+
+export const toPrismaJobPostListingData = (post: JobPostInput) =>
+    ({
+        ...toPrismaJobPostDetailsData(post),
         postStatus: toPrismaPostStatus(post.postStatus),
     }) satisfies Prisma.JobPostUpdateInput

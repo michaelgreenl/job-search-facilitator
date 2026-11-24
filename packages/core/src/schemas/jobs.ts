@@ -8,6 +8,8 @@ import {
     type ApplyQueueItem,
     type CreateUserAddedJobPostInput,
     type JobPost,
+    type JobPostDetails,
+    type JobPostDetailsInput,
     type JobPostInput,
     type JobPostSnapshot,
     type JobRecommendationContext,
@@ -23,11 +25,11 @@ import {
     createParser,
     httpUrlSchema,
     isoDateTimeSchema,
+    nonBlankInputStringSchema,
     nonBlankStringSchema,
     toAgentOutputSchema,
 } from './shared.ts'
 
-const nonBlankInputStringSchema = z.string().regex(/\S/).trim()
 const httpUrlInputSchema = z
     .string()
     .regex(
@@ -47,6 +49,20 @@ export const jobPostInputSchema = z.strictObject({
     applicationUrl: httpUrlInputSchema.max(4_096),
     postStatus: z.enum(POST_STATUSES),
 }) satisfies z.ZodType<JobPostInput>
+
+const jobPostInputShape = jobPostInputSchema.shape
+
+export const jobPostDetailsInputSchema = z.strictObject({
+    roleTitle: jobPostInputShape.roleTitle,
+    company: jobPostInputShape.company.nullable(),
+    location: jobPostInputShape.location,
+    compensation: jobPostInputShape.compensation,
+    techStack: jobPostInputShape.techStack.nullable(),
+    postSource: jobPostInputShape.postSource.nullable(),
+    postUrl: jobPostInputShape.postUrl.nullable(),
+    applicationUrl: jobPostInputShape.applicationUrl.nullable(),
+    description: jobPostInputShape.description.nullable(),
+}) satisfies z.ZodType<JobPostDetailsInput>
 
 export const standaloneJobRecommendationInputSchema = z.strictObject({
     agentLabel: z.enum(AGENT_LABELS),
@@ -68,13 +84,13 @@ export const jobPostSchema: z.ZodType<JobPost> = z.looseObject({
     id: z.uuid(),
     sourceKey: nonBlankStringSchema,
     roleTitle: nonBlankStringSchema,
-    company: nonBlankStringSchema,
+    company: nonBlankStringSchema.nullable(),
     location: nonBlankStringSchema.nullable(),
     compensation: nonBlankStringSchema.nullable(),
-    techStack: nonBlankStringSchema,
-    postSource: nonBlankStringSchema,
-    postUrl: httpUrlSchema,
-    applicationUrl: httpUrlSchema,
+    techStack: nonBlankStringSchema.nullable(),
+    postSource: nonBlankStringSchema.nullable(),
+    postUrl: httpUrlSchema.nullable(),
+    applicationUrl: httpUrlSchema.nullable(),
     postStatus: z.enum(POST_STATUSES),
     applicationStatus: z.enum(APPLICATION_STATUSES),
     appliedAt: isoDateTimeSchema.nullable(),
@@ -87,8 +103,13 @@ export const jobPostSchema: z.ZodType<JobPost> = z.looseObject({
 
 export const jobPostSnapshotSchema: z.ZodType<JobPostSnapshot> = z.looseObject({
     description: nonBlankStringSchema,
-    sourceUrl: httpUrlSchema,
+    sourceUrl: httpUrlSchema.nullable(),
     capturedAt: isoDateTimeSchema,
+})
+
+const jobPostDetailsSchema: z.ZodType<JobPostDetails> = z.looseObject({
+    post: jobPostSchema,
+    jobPostSnapshot: jobPostSnapshotSchema.nullable(),
 })
 
 const updateJobPostResultSchema: z.ZodType<UpdateJobPostResult> = z.looseObject({
@@ -123,7 +144,13 @@ const jobSearchResultSchema: z.ZodType<JobSearchResult> = z.looseObject({
 })
 
 const userAddedJobPostSchema: z.ZodType<UserAddedJobPost> = z.looseObject({
-    ...standaloneJobRecommendationShape,
+    agentLabel: standaloneJobRecommendationShape.agentLabel.nullable(),
+    fitRationale: standaloneJobRecommendationShape.fitRationale.nullable(),
+    applicationFlow: standaloneJobRecommendationShape.applicationFlow.nullable(),
+    keyLegitimacySignals: standaloneJobRecommendationShape.keyLegitimacySignals.nullable(),
+    recommendedResume: standaloneJobRecommendationShape.recommendedResume.nullable(),
+    recommendedAction: standaloneJobRecommendationShape.recommendedAction.nullable(),
+    legitimacyNotes: standaloneJobRecommendationShape.legitimacyNotes,
     post: jobPostSchema,
     criteriaBlockers: z.array(nonBlankStringSchema),
     jobPostSnapshot: jobPostSnapshotSchema.nullable(),
@@ -192,6 +219,7 @@ export const parseCreateUserAddedJobPostInput = createParser<CreateUserAddedJobP
     createUserAddedJobPostInputSchema,
 )
 export const parseJobPost = createParser('Job post', jobPostSchema)
+export const parseJobPostDetails = createParser('Job post details', jobPostDetailsSchema)
 export const parseJobPosts = createParser('Job posts', z.array(jobPostSchema))
 export const parseUserAddedJobPost = createParser('User-added job post', userAddedJobPostSchema)
 export const parseUserAddedJobPosts = createParser(

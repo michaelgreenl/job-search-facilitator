@@ -13,9 +13,9 @@ const standaloneRecommendationSelect = {
     recommendedResume: true,
     recommendedAction: true,
     legitimacyNotes: true,
-} satisfies Prisma.UserAddedJobPostSelect
+} satisfies Prisma.JobSearchResultSelect
 
-type PrismaStandaloneRecommendation = Prisma.UserAddedJobPostGetPayload<{
+type PrismaStandaloneRecommendation = Prisma.JobSearchResultGetPayload<{
     select: typeof standaloneRecommendationSelect
 }>
 
@@ -38,10 +38,13 @@ const agentLabelToPrisma = {
     'quick-app': 'QUICK_APP',
 } satisfies Record<AgentLabel, PrismaStandaloneRecommendation['agentLabel']>
 
+export const toAgentLabel = (agentLabel: PrismaStandaloneRecommendation['agentLabel']) =>
+    agentLabelToApi[agentLabel]
+
 export const toStandaloneJobRecommendation = (
     result: PrismaStandaloneRecommendation,
 ): StandaloneJobRecommendation => ({
-    agentLabel: agentLabelToApi[result.agentLabel],
+    agentLabel: toAgentLabel(result.agentLabel),
     fitRationale: result.fitRationale,
     applicationFlow: result.applicationFlow,
     keyLegitimacySignals: result.keyLegitimacySignals,

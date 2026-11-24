@@ -13,13 +13,13 @@ const jobUpdateCheckContextSchema: z.ZodType<JobUpdateCheckContext> = z.strictOb
     posts: z.array(
         z.strictObject({
             id: z.uuid(),
-            company: nonBlankStringSchema,
+            company: nonBlankStringSchema.nullable(),
             roleTitle: nonBlankStringSchema,
-            postUrl: httpUrlSchema,
+            postUrl: httpUrlSchema.nullable(),
             application: z
                 .strictObject({
                     status: z.enum(['awaiting-response', 'interviewing']),
-                    url: httpUrlSchema,
+                    url: httpUrlSchema.nullable(),
                     appliedAt: isoDateTimeSchema,
                 })
                 .nullable(),
@@ -27,8 +27,8 @@ const jobUpdateCheckContextSchema: z.ZodType<JobUpdateCheckContext> = z.strictOb
                 z.strictObject({
                     id: z.uuid(),
                     personName: nonBlankStringSchema,
-                    personTitle: nonBlankStringSchema,
-                    profileUrl: httpUrlSchema,
+                    personTitle: nonBlankStringSchema.nullable(),
+                    profileUrl: httpUrlSchema.nullable(),
                     messagedAt: isoDateTimeSchema,
                 }),
             ),
@@ -96,7 +96,7 @@ const savedJobUpdatesSchema: z.ZodType<SavedJobUpdates> = z.looseObject({
 const recordedJobUpdateSchema: z.ZodType<RecordedJobUpdate> = z.looseObject({
     id: z.uuid(),
     jobPostId: z.uuid(),
-    company: nonBlankStringSchema,
+    company: nonBlankStringSchema.nullable(),
     roleTitle: nonBlankStringSchema,
     summary: nonBlankStringSchema,
     occurredAt: isoDateTimeSchema,

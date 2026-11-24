@@ -12,19 +12,19 @@ export type ObservedApplicationStatus = Exclude<ApplicationStatus, 'not-applied'
 export interface JobUpdateCheckContext {
     posts: Array<{
         id: string
-        company: string
+        company: string | null
         roleTitle: string
-        postUrl: string
+        postUrl: string | null
         application: {
             status: ActiveApplicationStatus
-            url: string
+            url: string | null
             appliedAt: IsoDateTime
         } | null
         contacts: Array<{
             id: string
             personName: string
-            personTitle: string
-            profileUrl: string
+            personTitle: string | null
+            profileUrl: string | null
             messagedAt: IsoDateTime
         }>
     }>
@@ -67,7 +67,7 @@ export interface SavedJobUpdates {
 export interface RecordedJobUpdate {
     id: string
     jobPostId: string
-    company: string
+    company: string | null
     roleTitle: string
     summary: string
     occurredAt: IsoDateTime

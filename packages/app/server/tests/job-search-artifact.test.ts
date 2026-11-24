@@ -1605,9 +1605,9 @@ describe('saved job history boundary', () => {
             omittedPosts: feedback.omittedPosts,
             boundedFields: feedback.posts.map(({ title, company, techStack, postSource }) => ({
                 title: title.length,
-                company: company.length,
-                techStack: techStack.length,
-                postSource: postSource.length,
+                company: company?.length,
+                techStack: techStack?.length,
+                postSource: postSource?.length,
             })),
         }).toEqual({
             identities: [
