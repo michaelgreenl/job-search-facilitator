@@ -384,7 +384,7 @@ async function copyDraft() {
                 </BaseButton>
                 <BaseButton
                     preset="icon"
-                    tooltip="Edit contact"
+                    tooltip="Edit"
                     data-testid="edit-outreach-contact"
                     aria-label="Edit contact"
                     :disabled="contactUpdating"

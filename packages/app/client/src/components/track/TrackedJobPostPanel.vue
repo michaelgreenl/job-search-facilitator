@@ -131,16 +131,16 @@ function selectStatus(value: string) {
                 <div class="job-heading-top">
                     <span class="eyebrow">{{ entry.post.company }}</span>
                     <div class="job-heading-controls">
+                        <JobPostNotesButton :open="notesOpen" @click="emit('toggleNotes')" />
                         <BaseButton
                             preset="icon"
-                            tooltip="Edit job post"
+                            tooltip="Edit"
                             data-testid="edit-job-post"
                             aria-label="Edit job post"
                             @click="editing = true"
                         >
                             <EditIcon class="control-icon" />
                         </BaseButton>
-                        <JobPostNotesButton :open="notesOpen" @click="emit('toggleNotes')" />
                     </div>
                 </div>
                 <h2>{{ entry.post.roleTitle }}</h2>

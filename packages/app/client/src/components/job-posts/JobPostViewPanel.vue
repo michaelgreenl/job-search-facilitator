@@ -254,19 +254,9 @@ function selectArtifact(kind: ApplicationArtifactKind, event: Event) {
         :back-mobile-only="backMobileOnly"
         @back="emit('back')"
     >
-        <template v-if="!editing" #controls>
+        <template v-if="removable && !editing" #controls>
             <BaseButton
-                class="edit-post-control"
-                preset="icon"
-                tooltip="Edit job post"
-                data-testid="edit-job-post"
-                aria-label="Edit job post"
-                @click="editing = true"
-            >
-                <EditIcon class="panel-control-icon" />
-            </BaseButton>
-            <BaseButton
-                v-if="removable"
+                class="remove-post-control"
                 preset="icon"
                 tooltip="Delete job post"
                 data-testid="delete-user-added-job-post"
@@ -307,6 +297,15 @@ function selectArtifact(kind: ApplicationArtifactKind, event: Event) {
                             :open="applyMode.notesOpen"
                             @click="emit('toggleNotes')"
                         />
+                        <BaseButton
+                            preset="icon"
+                            tooltip="Edit"
+                            data-testid="edit-job-post"
+                            aria-label="Edit job post"
+                            @click="editing = true"
+                        >
+                            <EditIcon class="panel-control-icon" />
+                        </BaseButton>
                     </div>
                 </div>
 
@@ -570,7 +569,7 @@ function selectArtifact(kind: ApplicationArtifactKind, event: Event) {
     text-transform: uppercase;
 }
 
-.edit-post-control {
+.remove-post-control {
     margin-left: auto;
 }
 
