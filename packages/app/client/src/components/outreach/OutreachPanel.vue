@@ -105,6 +105,13 @@ const backLabel = computed(() =>
             ? 'Back to job post'
             : 'Back to saved contacts',
 )
+// In Track the list of contacts is in the job post panel, and that panel has the back button.
+// A view that opens over another view of this panel keeps its own back button.
+const backMobileOnly = computed(() =>
+    props.contactsExternal
+        ? !props.expanded && (view.value !== 'form' || panelView.value === 'contacts')
+        : view.value === 'contacts',
+)
 const backTestId = computed(() =>
     view.value === 'form'
         ? 'back-from-contact-form'
@@ -341,6 +348,7 @@ async function copyDraft() {
         eyebrow="Outreach"
         :back-label="backLabel"
         :back-test-id="backTestId"
+        :back-mobile-only="backMobileOnly"
         :cancelling="cancelling"
         :running="canCancel"
         :issue="issue"
@@ -366,7 +374,7 @@ async function copyDraft() {
         :title="view === 'form' ? (contactForm?.contact ? 'Contact' : 'Add contact') : undefined"
         :back-label="backLabel"
         :back-test-id="backTestId"
-        :back-mobile-only="view === 'contacts'"
+        :back-mobile-only="backMobileOnly"
         @back="goBack"
     >
         <template v-if="view === 'draft'" #controls>

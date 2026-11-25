@@ -15,6 +15,7 @@ interface Props {
     title?: string
     backLabel: string
     backTestId: string
+    backMobileOnly?: boolean
     cancelling: boolean
     running: boolean
     issue: string | null
@@ -94,6 +95,7 @@ const emit = defineEmits<{
         :title="props.title"
         :back-label="props.backLabel"
         :back-test-id="props.backTestId"
+        :back-mobile-only="props.backMobileOnly"
         @back="emit('back')"
     >
         <template v-if="props.manualEntry" #controls>
