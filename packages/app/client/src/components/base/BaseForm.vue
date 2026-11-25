@@ -42,9 +42,6 @@ async function submit() {
         </p>
 
         <div class="form-actions">
-            <BaseButton type="submit" :data-testid="`save-${testId}`" :disabled="saving">
-                {{ saving ? 'Saving…' : 'Save' }}
-            </BaseButton>
             <BaseButton
                 class="form-cancel"
                 preset="text"
@@ -53,6 +50,9 @@ async function submit() {
                 @click="emit('cancel')"
             >
                 Cancel
+            </BaseButton>
+            <BaseButton type="submit" :data-testid="`save-${testId}`" :disabled="saving">
+                {{ saving ? 'Saving…' : 'Save' }}
             </BaseButton>
         </div>
     </form>
@@ -91,6 +91,7 @@ async function submit() {
     flex-wrap: wrap;
     gap: $space-4;
     align-items: center;
+    justify-content: flex-end;
 }
 
 .form-cancel {

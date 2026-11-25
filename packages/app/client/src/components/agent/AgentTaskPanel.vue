@@ -98,7 +98,6 @@ const emit = defineEmits<{
     >
         <template v-if="props.manualEntry" #controls>
             <BaseButton
-                class="manual-entry-control"
                 preset="icon"
                 tooltip="Manual entry"
                 data-testid="agent-task-manual-entry"
@@ -164,10 +163,6 @@ const emit = defineEmits<{
     flex-direction: column;
     gap: $space-4;
     min-height: 0;
-}
-
-.manual-entry-control {
-    margin-left: auto;
 }
 
 .manual-entry-icon {

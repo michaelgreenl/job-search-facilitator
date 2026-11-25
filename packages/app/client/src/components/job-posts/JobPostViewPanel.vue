@@ -42,6 +42,7 @@ import { computed, shallowRef, watch } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDropdown, { type BaseDropdownOption } from '@/components/base/BaseDropdown.vue'
 import BasePanel from '@/components/base/BasePanel.vue'
+import PanelControls from '@/components/base/PanelControls.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import EditIcon from '@/components/svgs/EditIcon.vue'
 import TrashIcon from '@/components/svgs/TrashIcon.vue'
@@ -254,21 +255,6 @@ function selectArtifact(kind: ApplicationArtifactKind, event: Event) {
         :back-mobile-only="backMobileOnly"
         @back="emit('back')"
     >
-        <template v-if="removable && !editing" #controls>
-            <BaseButton
-                class="remove-post-control"
-                preset="icon"
-                tooltip="Delete job post"
-                data-testid="delete-user-added-job-post"
-                aria-label="Delete job post"
-                :aria-busy="removing || undefined"
-                :disabled="removing || labelUpdating"
-                @click="emit('remove')"
-            >
-                <TrashIcon class="panel-control-icon" />
-            </BaseButton>
-        </template>
-
         <JobPostDetailsForm
             v-if="editing"
             :post="post"
@@ -292,20 +278,34 @@ function selectArtifact(kind: ApplicationArtifactKind, event: Event) {
                             :application-status="post.applicationStatus"
                             :user-label="post.userLabel"
                         />
-                        <JobPostNotesButton
-                            v-if="applyMode"
-                            :open="applyMode.notesOpen"
-                            @click="emit('toggleNotes')"
-                        />
-                        <BaseButton
-                            preset="icon"
-                            tooltip="Edit"
-                            data-testid="edit-job-post"
-                            aria-label="Edit job post"
-                            @click="editing = true"
-                        >
-                            <EditIcon class="panel-control-icon" />
-                        </BaseButton>
+                        <PanelControls>
+                            <JobPostNotesButton
+                                v-if="applyMode"
+                                :open="applyMode.notesOpen"
+                                @click="emit('toggleNotes')"
+                            />
+                            <BaseButton
+                                preset="icon"
+                                tooltip="Edit"
+                                data-testid="edit-job-post"
+                                aria-label="Edit job post"
+                                @click="editing = true"
+                            >
+                                <EditIcon class="panel-control-icon" />
+                            </BaseButton>
+                            <BaseButton
+                                v-if="removable"
+                                preset="icon"
+                                tooltip="Delete job post"
+                                data-testid="delete-user-added-job-post"
+                                aria-label="Delete job post"
+                                :aria-busy="removing || undefined"
+                                :disabled="removing || labelUpdating"
+                                @click="emit('remove')"
+                            >
+                                <TrashIcon class="panel-control-icon" />
+                            </BaseButton>
+                        </PanelControls>
                     </div>
                 </div>
 
@@ -567,10 +567,6 @@ function selectArtifact(kind: ApplicationArtifactKind, event: Event) {
     font-size: 0.6875rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-}
-
-.remove-post-control {
-    margin-left: auto;
 }
 
 .panel-control-icon {

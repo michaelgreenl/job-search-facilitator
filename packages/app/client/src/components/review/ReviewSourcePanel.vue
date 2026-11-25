@@ -34,7 +34,6 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-    addPost: []
     selectReport: [reportId: string]
     selectUserAdded: []
     retryReports: []
@@ -47,19 +46,21 @@ const dateTo = shallowRef(readDateFilter(dateToStorageKey))
 watch(dateFrom, (value) => writeSessionStorage(dateFromStorageKey, value || null))
 watch(dateTo, (value) => writeSessionStorage(dateToStorageKey, value || null))
 
-const dateFilterActive = computed(() => dateFrom.value !== '' || dateTo.value !== '')
-const dateRangeInvalid = computed(
-    () => dateFrom.value !== '' && dateTo.value !== '' && dateFrom.value > dateTo.value,
-)
+const dateEntered = computed(() => dateFrom.value !== '' || dateTo.value !== '')
+// The range filters the reports only when it has both of its dates.
+const dateFilterActive = computed(() => dateFrom.value !== '' && dateTo.value !== '')
+const dateRangeInvalid = computed(() => dateFilterActive.value && dateFrom.value > dateTo.value)
 const filteredReports = computed(() => {
+    if (!dateFilterActive.value) {
+        return props.reports
+    }
+
     if (dateRangeInvalid.value) {
         return []
     }
 
     return props.reports.filter(
-        ({ reportDate }) =>
-            (dateFrom.value === '' || reportDate >= dateFrom.value) &&
-            (dateTo.value === '' || reportDate <= dateTo.value),
+        ({ reportDate }) => reportDate >= dateFrom.value && reportDate <= dateTo.value,
     )
 })
 const countLabel = computed(() =>
@@ -83,19 +84,11 @@ const emptyMessage = computed(() => {
         return 'From date must be on or before To date.'
     }
 
-    if (dateFrom.value && dateTo.value) {
-        if (dateFrom.value === dateTo.value) {
-            return `No reports ran on ${dateFrom.value}.`
-        }
-
-        return `No reports ran from ${dateFrom.value} through ${dateTo.value}.`
+    if (dateFrom.value === dateTo.value) {
+        return `No reports ran on ${dateFrom.value}.`
     }
 
-    if (dateFrom.value) {
-        return `No reports ran on or after ${dateFrom.value}.`
-    }
-
-    return `No reports ran on or before ${dateTo.value}.`
+    return `No reports ran from ${dateFrom.value} through ${dateTo.value}.`
 })
 
 function clearDateFilter() {
@@ -136,18 +129,6 @@ function formatReportTime(report: JobSearchReport) {
                     <span v-if="userAddedLoading" class="source-count" role="status">Loading…</span>
                     <span v-else class="source-count">{{ userAddedCountLabel }}</span>
                 </button>
-
-                <BaseButton
-                    class="add-button-tooltip"
-                    icon-size="md"
-                    preset="primary"
-                    tooltip="Add job post"
-                    data-testid="add-job-post"
-                    aria-label="Add job post"
-                    @click="emit('addPost')"
-                >
-                    <span class="add-button-icon" aria-hidden="true">+</span>
-                </BaseButton>
             </BaseCard>
 
             <div v-if="userAddedError" class="source-error">
@@ -168,12 +149,11 @@ function formatReportTime(report: JobSearchReport) {
             <fieldset class="date-filter" aria-label="Filter reports by date">
                 <div class="date-fields">
                     <BaseButton
+                        v-if="dateEntered"
                         class="date-clear"
                         data-testid="review-date-clear"
-                        :class="{ 'is-hidden': !dateFilterActive }"
                         preset="text"
                         aria-label="Clear report dates"
-                        :disabled="!dateFilterActive"
                         @click="clearDateFilter"
                     >
                         Clear
@@ -287,15 +267,6 @@ function formatReportTime(report: JobSearchReport) {
     white-space: nowrap;
 }
 
-.add-button-icon {
-    font-size: 1.25rem;
-}
-
-.add-button-tooltip {
-    flex: 0 0 auto;
-    margin-inline: auto $space-4;
-}
-
 .source-error {
     display: flex;
     gap: $space-2;
@@ -370,10 +341,6 @@ function formatReportTime(report: JobSearchReport) {
     flex: 0 0 auto;
     padding: $space-1 0;
     font-size: 0.75rem;
-
-    &.is-hidden {
-        visibility: hidden;
-    }
 }
 
 .item-count {
@@ -416,15 +383,14 @@ function formatReportTime(report: JobSearchReport) {
     -webkit-line-clamp: 2;
 }
 
+// In a narrow panel the dates have their own row, and they fill it.
 @container report-list (max-width: 29rem) {
     .report-heading {
         grid-template-areas:
             'title count'
             'dates dates';
     }
-}
 
-@container report-list (max-width: 24rem) {
     .date-filter {
         width: 100%;
     }

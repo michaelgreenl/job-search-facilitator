@@ -11,6 +11,7 @@ import { computed, shallowRef, watch } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseDropdown, { type BaseDropdownOption } from '@/components/base/BaseDropdown.vue'
 import BasePanel from '@/components/base/BasePanel.vue'
+import PanelControls from '@/components/base/PanelControls.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import { APPLICATION_STATUS_LABELS } from '@/components/job-posts/job-post-labels'
 import JobPostDetailsForm from '@/components/job-posts/JobPostDetailsForm.vue'
@@ -128,21 +129,19 @@ function selectStatus(value: string) {
             :data-post-id="entry.post.id"
         >
             <header class="job-heading">
-                <div class="job-heading-top">
-                    <span class="eyebrow">{{ entry.post.company }}</span>
-                    <div class="job-heading-controls">
-                        <JobPostNotesButton :open="notesOpen" @click="emit('toggleNotes')" />
-                        <BaseButton
-                            preset="icon"
-                            tooltip="Edit"
-                            data-testid="edit-job-post"
-                            aria-label="Edit job post"
-                            @click="editing = true"
-                        >
-                            <EditIcon class="control-icon" />
-                        </BaseButton>
-                    </div>
-                </div>
+                <span v-if="entry.post.company" class="eyebrow">{{ entry.post.company }}</span>
+                <PanelControls class="job-heading-controls">
+                    <JobPostNotesButton :open="notesOpen" @click="emit('toggleNotes')" />
+                    <BaseButton
+                        preset="icon"
+                        tooltip="Edit"
+                        data-testid="edit-job-post"
+                        aria-label="Edit job post"
+                        @click="editing = true"
+                    >
+                        <EditIcon class="control-icon" />
+                    </BaseButton>
+                </PanelControls>
                 <h2>{{ entry.post.roleTitle }}</h2>
                 <span v-if="entry.post.location" class="location">{{ entry.post.location }}</span>
             </header>
@@ -294,21 +293,32 @@ function selectStatus(value: string) {
     overflow-y: auto;
 }
 
+// The controls share the first row of the heading. With no company, that row is the role.
 .job-heading {
     display: grid;
-    gap: $space-1;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: $space-1 $space-3;
 
     h2 {
         margin: 0;
         font-size: clamp(1.5rem, 3vw, 2rem);
+        line-height: 1.15;
+    }
+
+    .eyebrow ~ h2 {
+        grid-column: 1 / -1;
     }
 }
 
-.job-heading-top {
-    display: flex;
-    gap: $space-2;
-    align-items: center;
-    justify-content: space-between;
+.job-heading-controls {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+}
+
+// Beside the role, the controls keep their full height.
+.job-heading .job-heading-controls:first-child {
+    margin-block: 0;
 }
 
 .eyebrow,
@@ -324,6 +334,10 @@ function selectStatus(value: string) {
 .location,
 .empty-copy {
     color: $color-ink-muted;
+}
+
+.location {
+    grid-column: 1 / -1;
 }
 
 .status-row {
@@ -348,12 +362,6 @@ function selectStatus(value: string) {
 
 .outreach-section {
     gap: $space-3;
-}
-
-.job-heading-controls {
-    display: flex;
-    gap: $space-2;
-    align-items: center;
 }
 
 .control-icon {

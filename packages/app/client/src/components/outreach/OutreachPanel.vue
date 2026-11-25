@@ -370,40 +370,38 @@ async function copyDraft() {
         @back="goBack"
     >
         <template v-if="view === 'draft'" #controls>
-            <div class="draft-panel-controls">
-                <BaseButton
-                    class="panel-control-desktop"
-                    preset="icon"
-                    :tooltip="resizeLabel"
-                    :aria-label="resizeLabel"
-                    :aria-expanded="expanded"
-                    @click="toggleExpanded"
-                >
-                    <ShrinkIcon v-if="expanded" class="panel-control-icon" />
-                    <ExpandIcon v-else class="panel-control-icon" />
-                </BaseButton>
-                <BaseButton
-                    preset="icon"
-                    tooltip="Edit"
-                    data-testid="edit-outreach-contact"
-                    aria-label="Edit contact"
-                    :disabled="contactUpdating"
-                    @click="contact && outreachStore.openContactForm(contact)"
-                >
-                    <EditIcon class="panel-control-icon" />
-                </BaseButton>
-                <BaseButton
-                    preset="icon"
-                    tooltip="Remove contact"
-                    data-testid="remove-outreach-contact"
-                    aria-label="Remove contact"
-                    :aria-busy="contactUpdating || undefined"
-                    :disabled="contactUpdating || isActive"
-                    @click="removeContact"
-                >
-                    <TrashIcon class="panel-control-icon" />
-                </BaseButton>
-            </div>
+            <BaseButton
+                class="panel-control-desktop"
+                preset="icon"
+                :tooltip="resizeLabel"
+                :aria-label="resizeLabel"
+                :aria-expanded="expanded"
+                @click="toggleExpanded"
+            >
+                <ShrinkIcon v-if="expanded" class="panel-control-icon" />
+                <ExpandIcon v-else class="panel-control-icon" />
+            </BaseButton>
+            <BaseButton
+                preset="icon"
+                tooltip="Edit"
+                data-testid="edit-outreach-contact"
+                aria-label="Edit contact"
+                :disabled="contactUpdating"
+                @click="contact && outreachStore.openContactForm(contact)"
+            >
+                <EditIcon class="panel-control-icon" />
+            </BaseButton>
+            <BaseButton
+                preset="icon"
+                tooltip="Remove contact"
+                data-testid="remove-outreach-contact"
+                aria-label="Remove contact"
+                :aria-busy="contactUpdating || undefined"
+                :disabled="contactUpdating || isActive"
+                @click="removeContact"
+            >
+                <TrashIcon class="panel-control-icon" />
+            </BaseButton>
         </template>
 
         <OutreachContactForm
@@ -496,13 +494,6 @@ async function copyDraft() {
     @include bp-md-tablet {
         display: inline-flex;
     }
-}
-
-.draft-panel-controls {
-    display: flex;
-    gap: $space-2;
-    align-items: center;
-    margin-left: auto;
 }
 
 .panel-control-icon {

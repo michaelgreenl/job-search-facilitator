@@ -311,7 +311,8 @@ describe('running Agent task panel layout', () => {
         const bridge = new AgentBridgeHarness({ fallback: reviewApiResponse })
         vi.stubGlobal('fetch', bridge.fetch)
         await mountReview()
-        await page.getByTestId('add-job-post').click()
+        await page.getByTestId('user-added-source').click()
+        await page.getByTestId('job-post-list-add').click()
         await page.getByTestId('job-post-url').fill('https://example.com/jobs/frontend-engineer')
         await page.getByTestId('start-job-post-import').click()
         await vi.waitFor(() => expect(bridge.tasks.size).toBe(1))
@@ -334,7 +335,8 @@ describe('running Agent task panel layout', () => {
         vi.stubGlobal('fetch', agentBridge.fetch)
         await mountReview()
 
-        await page.getByTestId('add-job-post').click()
+        await page.getByTestId('user-added-source').click()
+        await page.getByTestId('job-post-list-add').click()
         await page.getByTestId('job-post-url').fill('https://example.com/jobs/frontend-engineer')
         await page.getByTestId('start-job-post-import').click()
 

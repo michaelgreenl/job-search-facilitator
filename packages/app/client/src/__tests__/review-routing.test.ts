@@ -260,8 +260,14 @@ let viewport: ReturnType<typeof installMatchMedia>
 
 const useLaptopViewport = () => viewport.setWidth(848)
 
+// The Add button is in the list of posts that the user added.
+const openAddJobPost = async (root: HTMLElement) => {
+    findTestButton(root, 'user-added-source').click()
+    ;(await vi.waitFor(() => findTestButton(root, 'job-post-list-add'))).click()
+}
+
 const submitJobPostUrl = async (root: HTMLElement, url: string) => {
-    findTestButton(root, 'add-job-post').click()
+    await openAddJobPost(root)
     const input = await vi.waitFor(() => {
         const element = root.querySelector<HTMLInputElement>('[data-testid="job-post-url"]')
 
@@ -405,7 +411,6 @@ describe('review route selection', () => {
         await vi.waitFor(() => {
             expect(root.querySelector('[data-testid="review-report-retry"]')).not.toBeNull()
             expect(root.querySelector('[data-testid="user-added-source"]')).not.toBeNull()
-            expect(root.querySelector('[data-testid="add-job-post"]')).not.toBeNull()
         })
 
         findTestButton(root, 'user-added-source').click()
@@ -419,9 +424,10 @@ describe('review route selection', () => {
 
     it('keeps Added by you outside report date filters and opens its standalone analysis', async () => {
         const { root, router } = await mountReview()
-        const { from } = getReportDateInputs(root)
+        const { from, to } = getReportDateInputs(root)
 
         setDateInput(from, '2026-07-16')
+        setDateInput(to, '2026-07-17')
 
         await vi.waitFor(() => {
             expect(root.querySelector('[data-testid="report-list"]')).toBeNull()
@@ -604,7 +610,7 @@ describe('review route selection', () => {
     it('does not carry an open add-post popup into a fresh view', async () => {
         const firstMount = await mountReview()
 
-        findTestButton(firstMount.root, 'add-job-post').click()
+        await openAddJobPost(firstMount.root)
         const input = await vi.waitFor(() => {
             const element = firstMount.root.querySelector<HTMLInputElement>(
                 '[data-testid="job-post-url"]',
@@ -950,9 +956,9 @@ describe('review route selection', () => {
         await vi.waitFor(() =>
             expect(
                 root
-                    .querySelector('[data-testid="review-sources-panel"]')
+                    .querySelector('[data-testid="review-import-panel"]')
                     ?.getAttribute('data-active'),
-            ).toBe('true'),
+            ).toBe('false'),
         )
     })
 
@@ -1163,8 +1169,9 @@ describe('review route selection', () => {
     it('keeps the selected review filters after remounting', async () => {
         const mounted = await mountReview()
         let root = mounted.root
-        const { from } = getReportDateInputs(root)
+        const { from, to } = getReportDateInputs(root)
         setDateInput(from, '2026-07-15')
+        setDateInput(to, '2026-12-31')
         reportButton(root, secondReport.id).click()
 
         const filter = await vi.waitFor(() => {
@@ -1206,7 +1213,7 @@ describe('review route selection', () => {
         })
     })
 
-    it('filters reports by an inclusive open-ended date range and clears it', async () => {
+    it('filters reports by an inclusive date range that has both dates, and clears it', async () => {
         const { root } = await mountReview()
         const { from, to } = getReportDateInputs(root)
 
@@ -1219,10 +1226,12 @@ describe('review route selection', () => {
 
         setDateInput(from, '2026-07-15')
 
-        await vi.waitFor(() => {
-            expectReportCards(root, [secondReport.id, thirdReport.id])
-            expect(to.min).toBe('2026-07-15')
-        })
+        // One date alone does not filter the reports.
+        await vi.waitFor(() => expect(to.min).toBe('2026-07-15'))
+        expectReportCards(
+            root,
+            reports.map(({ id }) => id),
+        )
 
         setDateInput(to, '2026-07-15')
 
@@ -1231,7 +1240,7 @@ describe('review route selection', () => {
             expect(from.max).toBe('2026-07-15')
         })
 
-        setDateInput(from, '')
+        setDateInput(from, '2026-01-01')
         setDateInput(to, '2026-07-10')
 
         await vi.waitFor(() => {
@@ -1274,8 +1283,9 @@ describe('review route selection', () => {
             expect(router.options.history.state.reviewReportId).toBe(secondReport.id)
         })
 
-        const { to } = getReportDateInputs(root)
+        const { from, to } = getReportDateInputs(root)
 
+        setDateInput(from, '2026-01-01')
         setDateInput(to, '2026-07-10')
 
         await vi.waitFor(() => {

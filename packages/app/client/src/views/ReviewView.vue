@@ -23,7 +23,6 @@ import JobPostViewPanel, {
 } from '@/components/job-posts/JobPostViewPanel.vue'
 import JobPostImportPanel from '@/components/review/JobPostImportPanel.vue'
 import ReviewSourcePanel from '@/components/review/ReviewSourcePanel.vue'
-import ManualEntryIcon from '@/components/svgs/ManualEntryIcon.vue'
 import { readSessionStorage, writeSessionStorage } from '@/services/session-storage'
 import { useJobPostImportStore } from '@/stores/job-post-import'
 import { useReportStore } from '@/stores/report'
@@ -429,12 +428,9 @@ function saveEditedDetails({ post, jobPostSnapshot }: JobPostDetails) {
     }
 }
 
-// The form opens from the Add job post box, or from an import that it replaces.
+// The form opens from the list of added posts, or from an import that it replaces.
 function showManualEntry() {
-    manualEntryUrl.value = hasImportSession.value
-        ? importTaskUrl.value
-        : addPostUrl.value.trim() || null
-    importStore.closeDialog()
+    manualEntryUrl.value = importTaskUrl.value
     activePanel.value = 'manual'
 }
 
@@ -617,15 +613,6 @@ onMounted(() => {
                             @input="importStore.clearUrlError"
                         />
                         <BaseButton
-                            preset="icon"
-                            tooltip="Manual entry"
-                            data-testid="job-post-manual-entry"
-                            aria-label="Manual entry"
-                            @click="showManualEntry"
-                        >
-                            <ManualEntryIcon class="manual-entry-icon" />
-                        </BaseButton>
-                        <BaseButton
                             class="submit-button"
                             data-testid="start-job-post-import"
                             icon-size="lg"
@@ -655,7 +642,6 @@ onMounted(() => {
                 :user-added-error="userAddedError"
                 :reports-loading="reportStore.loading"
                 :reports-error="reportStore.error"
-                @add-post="showImport"
                 @select-report="selectReport"
                 @select-user-added="selectUserAdded"
                 @retry-reports="loadReports"
@@ -725,6 +711,7 @@ onMounted(() => {
                 @select-import="showImportProgress"
                 @retry="loadUserAddedPosts"
                 @add-post="showImport"
+                @manual-entry="showManualEntry"
             >
                 <template #heading-controls>
                     <span class="item-count">{{ postCountLabel }}</span>
@@ -826,16 +813,6 @@ onMounted(() => {
 .submit-button {
     flex: 0 0 auto;
     font-size: 1.25rem;
-}
-
-.manual-entry-icon {
-    width: 1.25rem;
-    height: 1.25rem;
-    fill: none;
-    stroke: currentcolor;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-    stroke-width: 1.75;
 }
 
 .item-count {

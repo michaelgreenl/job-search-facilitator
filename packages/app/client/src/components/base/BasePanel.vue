@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import BaseButton from '@/components/base/BaseButton.vue'
+import PanelControls from '@/components/base/PanelControls.vue'
 import ArrowLeftIcon from '@/components/svgs/ArrowLeftIcon.vue'
 
 interface Props {
@@ -35,32 +36,24 @@ const emit = defineEmits<{
         :class="{
             'is-active': props.active,
             'is-adjacent': props.adjacent,
+            'has-back': Boolean(props.backLabel),
+            'back-mobile-only': props.backMobileOnly,
         }"
     >
-        <div
-            v-if="props.backLabel || $slots.controls"
-            class="panel-controls"
-            :class="{
-                'panel-controls-mobile-only': props.backMobileOnly && !$slots.controls,
-            }"
-        >
+        <div v-if="props.backLabel" class="panel-back-row">
             <BaseButton
-                v-if="props.backLabel"
                 preset="back"
                 :tooltip="props.backLabel"
                 :data-testid="props.backTestId"
                 :aria-label="props.backLabel"
-                :class="{ 'panel-back-mobile-only': props.backMobileOnly }"
                 @click="emit('back')"
             >
                 <ArrowLeftIcon />
             </BaseButton>
-
-            <slot name="controls" />
         </div>
 
         <header
-            v-if="props.eyebrow !== undefined || props.title !== undefined"
+            v-if="props.eyebrow !== undefined || props.title !== undefined || $slots.controls"
             class="panel-heading"
             data-testid="panel-heading"
         >
@@ -70,6 +63,10 @@ const emit = defineEmits<{
                     {{ props.title }}
                 </component>
             </div>
+
+            <PanelControls v-if="$slots.controls" class="panel-heading-top-controls">
+                <slot name="controls" />
+            </PanelControls>
 
             <div v-if="$slots['heading-controls']" class="panel-heading-controls">
                 <slot name="heading-controls" />
@@ -82,6 +79,8 @@ const emit = defineEmits<{
 
 <style scoped lang="scss">
 .base-panel {
+    // The panel positions the controls that go beside its back button.
+    position: relative;
     display: none;
     flex: 1;
     flex-direction: column;
@@ -113,23 +112,18 @@ const emit = defineEmits<{
     justify-content: space-between;
 }
 
-.panel-controls {
+.panel-back-row {
     display: flex;
-    flex-wrap: wrap;
-    gap: $space-3;
-    align-items: center;
 }
 
-.panel-controls-mobile-only {
+.back-mobile-only > .panel-back-row {
     @include bp-md-tablet {
         display: none;
     }
 }
 
-.panel-back-mobile-only {
-    @include bp-md-tablet {
-        display: none;
-    }
+.panel-heading-top-controls {
+    align-self: flex-start;
 }
 
 .panel-title {

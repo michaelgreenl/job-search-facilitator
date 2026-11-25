@@ -4,6 +4,7 @@ import { computed } from 'vue'
 import BaseButton from '@/components/base/BaseButton.vue'
 import BaseCard from '@/components/base/BaseCard.vue'
 import BasePanel from '@/components/base/BasePanel.vue'
+import ManualEntryIcon from '@/components/svgs/ManualEntryIcon.vue'
 import LoadingSpinner from '@/components/LoadingSpinner.vue'
 import type { JobPostImportItem } from '@/stores/job-post-import'
 
@@ -71,6 +72,7 @@ const emit = defineEmits<{
     retry: []
     back: []
     addPost: []
+    manualEntry: []
 }>()
 </script>
 
@@ -182,18 +184,28 @@ const emit = defineEmits<{
             {{ emptyMessage }}
         </p>
 
-        <BaseButton
-            v-if="addable"
-            class="add-button"
-            icon-size="md"
-            preset="primary"
-            tooltip="Add job post"
-            data-testid="job-post-list-add"
-            aria-label="Add job post"
-            @click="emit('addPost')"
-        >
-            <span class="add-button-icon" aria-hidden="true">+</span>
-        </BaseButton>
+        <div v-if="addable" class="add-actions">
+            <BaseButton
+                icon-size="md"
+                preset="primary"
+                tooltip="Manual entry"
+                data-testid="job-post-manual-entry"
+                aria-label="Manual entry"
+                @click="emit('manualEntry')"
+            >
+                <ManualEntryIcon class="manual-entry-icon" />
+            </BaseButton>
+            <BaseButton
+                icon-size="md"
+                preset="primary"
+                tooltip="Add job post"
+                data-testid="job-post-list-add"
+                aria-label="Add job post"
+                @click="emit('addPost')"
+            >
+                <span class="add-button-icon" aria-hidden="true">+</span>
+            </BaseButton>
+        </div>
     </BasePanel>
 </template>
 
@@ -235,10 +247,22 @@ $add-button-clearance: $space-5 + 2.25rem + $space-3;
     color: $color-ink-muted;
 }
 
-.add-button {
+.add-actions {
     position: absolute;
     right: $space-5;
     bottom: $space-5;
+    display: flex;
+    gap: $space-2;
+}
+
+.manual-entry-icon {
+    width: 1.25rem;
+    height: 1.25rem;
+    fill: none;
+    stroke: currentcolor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.75;
 }
 
 .add-button-icon {

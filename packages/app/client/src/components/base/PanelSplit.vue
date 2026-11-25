@@ -243,19 +243,17 @@ onBeforeUnmount(() => {
         width: 3px;
         height: 3rem;
         content: '';
-        background: $color-ink-alpha-16;
+        background: $color-signal-light;
         border-radius: 999px;
+        opacity: 0;
         transform: translate(-50%, -50%);
-        transition:
-            background-color 140ms ease,
-            height 140ms ease;
+        transition: opacity 140ms ease;
     }
 
     &:hover::after,
     &:focus-visible::after,
     .is-dragging > &::after {
-        height: 4.5rem;
-        background: $color-signal-light;
+        opacity: 1;
     }
 
     &:focus-visible {

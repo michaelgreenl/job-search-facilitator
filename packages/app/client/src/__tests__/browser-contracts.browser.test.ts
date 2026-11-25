@@ -12,7 +12,6 @@ import BasePanel from '@/components/base/BasePanel.vue'
 import BasePopUp from '@/components/base/BasePopUp.vue'
 import JobPostListPanel from '@/components/job-posts/JobPostListPanel.vue'
 import OutreachContactCard from '@/components/outreach/OutreachContactCard.vue'
-import ReviewSourcePanel from '@/components/review/ReviewSourcePanel.vue'
 import ArrowLeftIcon from '@/components/svgs/ArrowLeftIcon.vue'
 import { makeOutreachContact } from '@/test/fixtures/outreach'
 import '@/assets/styles/app.scss'
@@ -236,24 +235,18 @@ describe('browser interaction contracts', () => {
 
                 return () =>
                     h('div', [
-                        h(ReviewSourcePanel, {
+                        h(JobPostListPanel, {
                             active: true,
                             adjacent: false,
-                            reports: [],
-                            selectedReportId: null,
-                            userAddedSelected: false,
-                            userAddedCount: 0,
-                            userAddedLoading: false,
-                            userAddedError: null,
-                            reportsLoading: false,
-                            reportsError: null,
+                            eyebrow: 'Job posts',
+                            title: 'Added by you',
+                            posts: [],
+                            selectedPostId: null,
+                            emptyMessage: 'No posts',
+                            addable: true,
                             onAddPost: () => {
                                 open.value = true
                             },
-                            onRetryReports: () => undefined,
-                            onRetryUserAdded: () => undefined,
-                            onSelectReport: () => undefined,
-                            onSelectUserAdded: () => undefined,
                         }),
                         h(
                             BasePopUp,
@@ -290,8 +283,9 @@ describe('browser interaction contracts', () => {
             },
         })
         mountVue(AddJobPostFixture)
-        const trigger = page.getByTestId('add-job-post')
-        const tooltip = page.getByTestId('button-tooltip-content')
+        const trigger = page.getByTestId('job-post-list-add')
+        // The Add button is the last of the two buttons, each with a tooltip.
+        const tooltip = page.getByTestId('button-tooltip-content').last()
         const dialog = page.getByTestId('job-post-url-dialog')
         const restingBackground = getComputedStyle(trigger.element()).backgroundColor
 
