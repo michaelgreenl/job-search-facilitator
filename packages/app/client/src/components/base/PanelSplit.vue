@@ -147,6 +147,7 @@ function drag(event: PointerEvent) {
     }
 }
 
+// The drag ends when the capture ends. A release outside the page sends no pointerup.
 function startDrag(event: PointerEvent) {
     dragging.value = true
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
@@ -202,8 +203,7 @@ onBeforeUnmount(() => {
             :style="{ left: `${dividerLeft}px` }"
             @pointerdown.prevent="startDrag"
             @pointermove="drag"
-            @pointerup="dragging = false"
-            @pointercancel="dragging = false"
+            @lostpointercapture="dragging = false"
             @keydown.left.prevent="stepBy(-0.04)"
             @keydown.right.prevent="stepBy(0.04)"
             @keydown.home.prevent="moveTo(0)"
