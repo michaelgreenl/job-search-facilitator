@@ -189,6 +189,9 @@ function toggleMessaged() {
             <a v-if="contact.email" class="person-email" :href="`mailto:${contact.email}`">
                 {{ contact.email }}
             </a>
+            <a v-if="contact.phone" class="person-phone" :href="`tel:${contact.phone}`">
+                {{ contact.phone }}
+            </a>
             <div v-if="contact.relevanceRationale" class="rationale-copy">
                 <p
                     :id="descriptionId"
@@ -333,7 +336,8 @@ function toggleMessaged() {
     color: $color-ink-secondary;
 }
 
-.person-email {
+.person-email,
+.person-phone {
     position: relative;
     z-index: 2;
     width: fit-content;

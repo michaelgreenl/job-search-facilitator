@@ -9,7 +9,7 @@ const props = withDefaults(
         required?: boolean
         /** Moves focus to this field when its form opens. */
         autofocus?: boolean
-        type?: 'text' | 'url' | 'email'
+        type?: 'text' | 'url' | 'email' | 'tel'
         maxlength?: number
         placeholder?: string
         disabled?: boolean

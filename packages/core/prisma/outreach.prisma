@@ -29,6 +29,7 @@ model OutreachContact {
   personTitle             String?
   profileUrl              String?
   email                   String?
+  phone                   String?
   relevanceRationale      String?
   draftMessage            String?
   messaged                Boolean           @default(false)

@@ -13,6 +13,8 @@ export const outreachContactParamsSchema = z.strictObject({
 })
 
 export const outreachContactInputSchema = outreachContactDetailsInputSchema.extend({
+    // A contact that the Agent found has no phone number.
+    phone: outreachContactDetailsInputSchema.shape.phone.optional(),
     draftMessage: nonBlankString.nullable(),
 })
 

@@ -25,6 +25,7 @@ const { form, fieldErrors, saving, error, save } = useDetailsForm({
         personTitle: props.contact?.personTitle,
         profileUrl: props.contact?.profileUrl,
         email: props.contact?.email,
+        phone: props.contact?.phone,
         relevanceRationale: props.contact?.relevanceRationale,
     },
     schema: outreachContactDetailsInputSchema,
@@ -33,6 +34,7 @@ const { form, fieldErrors, saving, error, save } = useDetailsForm({
         profileUrl:
             'Enter a LinkedIn profile address. It starts with https://www.linkedin.com/in/.',
         email: 'Enter a complete email address.',
+        phone: 'Enter a phone number, for example +1 555 123 4567.',
     },
     save: (details) => outreachStore.saveContactForm(details),
     failure: 'Could not save the contact',
@@ -88,6 +90,15 @@ async function submit() {
             type="email"
             :maxlength="320"
             :error="fieldErrors.email"
+            :disabled="saving"
+        />
+        <BaseField
+            v-model="form.phone"
+            label="Phone"
+            test-id="outreach-contact-phone"
+            type="tel"
+            :maxlength="50"
+            :error="fieldErrors.phone"
             :disabled="saving"
         />
         <BaseField

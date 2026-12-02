@@ -10,6 +10,7 @@ export const toOutreachContact = (contact: PrismaOutreachContact): OutreachConta
     personTitle: contact.personTitle,
     profileUrl: contact.profileUrl,
     email: contact.email,
+    phone: contact.phone,
     relevanceRationale: contact.relevanceRationale,
     draftMessage: contact.draftMessage,
     messaged: contact.messaged,

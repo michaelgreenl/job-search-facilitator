@@ -49,6 +49,7 @@ export interface OutreachContact {
     personTitle: string | null
     profileUrl: string | null
     email: string | null
+    phone: string | null
     relevanceRationale: string | null
     draftMessage: string | null
     messaged: boolean
@@ -58,15 +59,17 @@ export interface OutreachContact {
     updatedAt: IsoDateTime
 }
 
+/** A contact to save. The Agent does not look for a phone number, so only the user's form sends one. */
 export type OutreachContactInput = Pick<
     OutreachContact,
     'personName' | 'personTitle' | 'profileUrl' | 'email' | 'relevanceRationale' | 'draftMessage'
->
+> &
+    Partial<Pick<OutreachContact, 'phone'>>
 
 /** The details of a contact that the user enters or edits. Only the name is required. */
 export type OutreachContactDetailsInput = Pick<
     OutreachContact,
-    'personName' | 'personTitle' | 'profileUrl' | 'email' | 'relevanceRationale'
+    'personName' | 'personTitle' | 'profileUrl' | 'email' | 'phone' | 'relevanceRationale'
 >
 
 export type ContactDiscoveryResult =

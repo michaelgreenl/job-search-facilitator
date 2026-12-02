@@ -22,6 +22,7 @@ export const outreachContactSchema: z.ZodType<OutreachContact> = z.looseObject({
     personTitle: nonBlankStringSchema.nullable(),
     profileUrl: linkedInProfileUrlSchema.nullable(),
     email: z.email().nullable(),
+    phone: nonBlankStringSchema.nullable(),
     relevanceRationale: nonBlankStringSchema.nullable(),
     draftMessage: nonBlankStringSchema.nullable(),
     messaged: z.boolean(),
@@ -36,6 +37,12 @@ export const outreachContactDetailsInputSchema = z.strictObject({
     personTitle: nonBlankInputStringSchema.max(500).nullable(),
     profileUrl: linkedInProfileUrlSchema.max(4_096).nullable(),
     email: z.email().max(320).nullable(),
+    // An optional + or (, then digits with spaces and ( ) . - between them, then an optional extension.
+    phone: z
+        .string()
+        .regex(/^[+(]?\d[\d\s().-]*(?:(?:x|ext\.?)\s*\d+)?$/i)
+        .max(50)
+        .nullable(),
     relevanceRationale: nonBlankInputStringSchema.max(5_000).nullable(),
 }) satisfies z.ZodType<OutreachContactDetailsInput>
 

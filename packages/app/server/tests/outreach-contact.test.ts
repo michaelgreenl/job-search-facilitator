@@ -17,6 +17,7 @@ const existingContact: OutreachContact = {
     personTitle: 'Engineering Manager',
     profileUrl: 'https://www.linkedin.com/in/ada-lovelace',
     email: 'ada@example.com',
+    phone: null,
     relevanceRationale: 'Her visible role aligns with the position.',
     draftMessage: 'Hi Ada, I would value your perspective on the role.',
     messaged: true,
@@ -101,6 +102,7 @@ describe('outreach contact routes', () => {
             personTitle: null,
             profileUrl: null,
             email: null,
+            phone: null,
             relevanceRationale: null,
             draftMessage: null,
         }
@@ -120,6 +122,7 @@ describe('outreach contact routes', () => {
             personTitle: null,
             profileUrl: 'https://www.linkedin.com/in/ada-king',
             email: null,
+            phone: '+1 (555) 123-4567 ext. 12',
             relevanceRationale: null,
         }
 
@@ -225,6 +228,7 @@ describe('outreach contact routes', () => {
             { ...contactInput, profileUrl: 'https://example.com/ada-lovelace' },
         ],
         ['an invalid email', jobPostId, { ...contactInput, email: 'not-an-email' }],
+        ['an invalid phone number', jobPostId, { ...contactInput, phone: 'call Ada' }],
         ['a client-provided messaged status', jobPostId, { ...contactInput, messaged: true }],
     ])('rejects %s', async (_description, postId, input) => {
         const { create, repository } = createFakeRepository()

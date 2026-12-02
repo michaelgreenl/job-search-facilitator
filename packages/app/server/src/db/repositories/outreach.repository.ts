@@ -104,6 +104,7 @@ export const outreachContactRepository: OutreachContactRepository = {
                     personTitle: input.personTitle,
                     profileUrl: input.profileUrl,
                     email: input.email,
+                    phone: input.phone,
                     relevanceRationale: input.relevanceRationale,
                     draftMessage: input.draftMessage,
                 }

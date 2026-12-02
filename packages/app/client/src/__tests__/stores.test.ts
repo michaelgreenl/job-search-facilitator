@@ -48,6 +48,7 @@ const savedContact: OutreachContact = {
     personTitle: 'Engineering Manager',
     profileUrl: 'https://www.linkedin.com/in/ada-lovelace',
     email: null,
+    phone: null,
     relevanceRationale: 'Her title aligns with the role.',
     draftMessage: 'Initial draft',
     messaged: false,
@@ -517,6 +518,7 @@ describe('outreach store', () => {
             personTitle: null,
             profileUrl: null,
             email: null,
+            phone: null,
             relevanceRationale: null,
         })
 
